@@ -1,0 +1,26 @@
+-- Chest priority: ctx.services.items:addPriority (core/itemrules.lua).
+-- While a chest still holds a Greed-rarity or Economy-pool item, its other items are locked.
+-- Portal halves: Greed / Economy portals first; portals held while a Greed or Economy item lies on the island.
+local worldrules = require("core.worldrules")
+
+return {
+    id = "greedy",
+    name = "Greedy",
+    description = "Greed and Economy first: while a chest holds one its other items are locked, Greed and Economy portals lock the others, and portals stay locked while one is left on the island.",
+    scope = "whole_run",
+    stars = 1,
+    activate = function(ctx)
+        ctx.services.world:add(ctx.challenge.id, worldrules.portalPriority(
+            ctx.challenge.name .. ": Greed and Economy portals first",
+            function(p) return p.pool == "Greed" or p.pool == "Economy" end))
+        ctx.services.world:add(ctx.challenge.id, worldrules.holdPortals(
+            ctx.challenge.name .. ": pick up the Greed / Economy items lying here first",
+            function(i) return i.rarity == "Greed" or i.lootPool == "Economy" end))
+        ctx.services.items:addPriority(ctx.challenge.id, ctx.challenge.name .. ": Greed and Economy items first",
+            function(item) return item.rarity == "Greed" or item.lootPool == "Economy" end)
+    end,
+    deactivate = function(ctx)
+        ctx.services.world:remove(ctx.challenge.id)
+        ctx.services.items:remove(ctx.challenge.id)
+    end,
+}

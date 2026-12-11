@@ -1,0 +1,51 @@
+# Runs the unit tests on every push to main. When CrabTrials/Scripts/version.lua names a version
+# that hasn't been released yet, it also builds CrabTrials-<version>.zip (tools/package.py) and
+# publishes it as a GitHub release, with that version's CHANGELOG.md section as the notes.
+#
+# To release: bump the version in version.lua, add a "## <version>" section to CHANGELOG.md, push.
+name: Test and release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: windows-latest   # the test runner lists folders with Windows commands
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: python tests/run.py
+
+  release:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: package
+        run: python3 tools/package.py >> "$GITHUB_OUTPUT"
+      - name: Publish the release (only for a new version)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.package.outputs.version }}
+        run: |
+          tag="v$VERSION"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "$tag is already released - nothing to publish"
+            exit 0
+          fi
+          gh release create "$tag" "dist/CrabTrials-$VERSION.zip" \
+            --title "Crab Trials $VERSION" \
+            --notes-file dist/release-notes.md \
+            --target "$GITHUB_SHA"

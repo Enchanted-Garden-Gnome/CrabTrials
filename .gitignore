@@ -1,0 +1,20 @@
+# Runtime files the mod writes in the game folder
+*.log
+CrabTrials/data/
+CrabTrials/debug_*.txt
+
+# Screenshots from tools/ingame_check.sh, release zips from tools/package.py
+.screenshots/
+dist/
+
+# OS / editor clutter
+Thumbs.db
+.vscode/
+.superpowers/
+.venv/
+__pycache__/
+backups/
+.claude/worktrees/
+
+# Personal notes, kept out of the repository
+docs/local/
