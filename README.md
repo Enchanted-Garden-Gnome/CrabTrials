@@ -3,7 +3,7 @@
 > **This mod was built almost entirely by an AI coding assistant, directed and play-tested by a
 > human.** It has a lot of automated tests and has been checked in the real game, but nobody has
 > reviewed every line by hand. Expect rough edges, back up your save before you use it, and
-> report what breaks.
+> report what breaks: on GitHub or to `@gnome` on the Crab Champions Discord.
 
 ---
 
@@ -321,8 +321,11 @@ leave flag files behind. Players never need these files.
 
 Bug reports, new challenges and fixes are welcome.
 
-- **A bug:** open an issue with what you did, what happened, and the `[CrabTrials]` lines from
-  `ue4ss/UE4SS.log`. Turning on `LogState` in `config.lua` first makes the log more useful.
+- **A bug:** either open an
+  [issue on GitHub](https://github.com/Enchanted-Garden-Gnome/CrabTrials/issues) or send it to
+  `@gnome` on the Crab Champions Discord. Include what you did, what happened, and the
+  `[CrabTrials]` lines from `ue4ss/UE4SS.log`. Turning on `LogState` in `config.lua` first makes
+  the log more useful.
 - **A change or a new challenge:** follow the design rules above and
   [docs/adding-challenges.md](docs/adding-challenges.md), make sure the unit tests pass, and say
   in the pull request how you checked it in the game. The tests also run automatically on every
