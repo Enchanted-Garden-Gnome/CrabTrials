@@ -41,7 +41,8 @@ local function valid(obj) return obj ~= nil and obj:IsValid() end
 -- An item's data asset by name: one the game has loaded, else the file its name points to
 -- (core/assetpaths.lua) - already in memory, else loaded. LoadAsset takes the object path for
 -- weapon mods and perks and the package path for relics (the forms that worked in the game).
-local LOADED_CLASS = { weaponMod = "CrabWeaponModDA", perk = "CrabPerkDA", relic = "CrabRelicDA" }
+local LOADED_CLASS = { weaponMod = "CrabWeaponModDA", perk = "CrabPerkDA", relic = "CrabRelicDA",
+    abilityMod = "CrabAbilityModDA", meleeMod = "CrabMeleeModDA" }
 local function findItemDA(self, kind, name)
     for _, da in ipairs(FindAllOf(LOADED_CLASS[kind]) or {}) do
         if valid(da) and not da:GetFullName():find("Default__", 1, true) and nameOf(da) == name then return da end
@@ -344,6 +345,18 @@ function Loadout:freeRelicSlots()
 end
 
 function Loadout:findRelicDA(name) return findItemDA(self, "relic", name) end
+
+-- Adds an ability mod or melee mod at level 1 (kind "abilityMod" / "meleeMod"). True when it stuck.
+local MOD_ARRAYS = { abilityMod = { "AbilityMods", "AbilityModDA" }, meleeMod = { "MeleeMods", "MeleeModDA" } }
+function Loadout:giveMod(kind, name)
+    local arrays = MOD_ARRAYS[kind]
+    if not arrays then error("giveMod: kind must be abilityMod or meleeMod") end
+    local ps = self:playerState()
+    if not ps then self.log("loadout: no player state - can't give " .. name) return false end
+    local da = findItemDA(self, kind, name)
+    if not da then self.log("loadout: " .. kind .. " " .. name .. " not found") return false end
+    return addEntry(self, ps, arrays[1], arrays[2], da, name)
+end
 
 function Loadout:giveRelic(name)
     local ps = self:playerState()

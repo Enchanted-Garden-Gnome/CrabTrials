@@ -128,4 +128,30 @@ t.test("isClear: nothing blocked", function()
     t.eq(b:isClear(), true)
 end)
 
+t.test("projectiles: a blocked source's projectiles and mod effects are blocked, perks' are not", function()
+    local b = blocklist.new(config.DamageTypes)
+    local gun = { weaponMods = 2, abilityMods = 0 }
+    local grenade = { abilityMods = 1, weaponMods = 0, fromAbility = true }
+    local bubble = { weaponMods = 1, abilityMods = 0, lesser = true }
+    local perkMissile = { weaponMods = 0, abilityMods = 0 }
+    local bareGunShot = { weaponMods = 0, abilityMods = 0, fromWeapon = true }
+    t.eq({ b:blocksProjectile(gun), b:blocksProjectile(grenade) }, { false, false }, "nothing blocked")
+    b:block("weapon")
+    t.eq(b:blocksProjectile(gun), true)
+    t.eq(b:blocksProjectile(bubble), true)
+    t.eq(b:blocksProjectile(bareGunShot), true)
+    t.eq(b:blocksProjectile(grenade), false, "the ability is still allowed")
+    t.eq(b:blocksProjectile(perkMissile), false, "perks are never blocked")
+    b:unblock("weapon")
+    b:block("ability")
+    t.eq({ b:blocksProjectile(gun), b:blocksProjectile(grenade) }, { false, true })
+end)
+
+t.test("projectiles follow isBlocked: a source allowed again by the shield exception is not blocked", function()
+    local b = blocklist.new(config.DamageTypes)
+    b:block("weapon", { exceptWhenOnlyShielded = true })
+    b:setOnlyShieldedLeft(true)
+    t.eq(b:blocksProjectile({ weaponMods = 1, abilityMods = 0 }), false, "the source is allowed again right now")
+end)
+
 return t.run()

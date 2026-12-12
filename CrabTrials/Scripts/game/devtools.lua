@@ -21,7 +21,7 @@ local Dev = {}
 Dev.__index = Dev
 
 local SELFTEST_MODES = { "rocks", "controls", "autoloot", "alcraft", "alcraft2", "alexp", "almax", "alfaulty",
-    "altakeover", "albig", "short", "dmgkeys", "sidefx", "prompt", "lobbycontrols", "hoard", "assets", "timer" }
+    "altakeover", "albig", "short", "dmgkeys", "sidefx", "prompt", "lobbycontrols", "hoard", "assets", "timer", "modfx" }
 
 -- deps: { modDir, log, gamestate, session, challenges, menu, config, worldGame, worldRules, itemRules,
 --         itemGate, loadout, blocklist, player, damageMeter, popups, popupItem, startBlockedMessage }
@@ -77,6 +77,7 @@ function Dev:armSelftest()
         hoardTest = flag.hoard,
         assetsTest = flag.assets,
         timerProbe = flag.timer,
+        modFx = flag.modfx,
         alBig = flag.albig,
         alMaxIsland = (flag.short or flag.albig) and 7 or nil }
     self.selfTest:install()

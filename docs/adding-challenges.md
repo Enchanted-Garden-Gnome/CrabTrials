@@ -234,8 +234,11 @@ damage:block("weapon" | "melee" | "ability", opts)
 damage:unblock(source, opts)    -- pass the same opts you blocked with
 ```
 
-- A blocked source deals no damage to enemies. That includes everything it spawns: damage areas,
-  beams, ground strikes, and the poison, ice or fire stacks they apply.
+- A blocked source deals no damage to enemies. That includes everything it spawns (damage areas,
+  beams, ground strikes, and the poison, ice or fire stacks they apply) and the effects of that
+  source's mods: weapon mods for the gun, ability mods for the ability, melee mods for melee.
+  A mod effect several sources could have made (e.g. Spike Strike on both the gun and the
+  ability) is only blocked when all of them are.
 - Perks and items are never affected.
 - `opts.exceptWhenOnlyShielded = true` (melee) lets it work again when every enemy left is
   shielded, since shields need melee.

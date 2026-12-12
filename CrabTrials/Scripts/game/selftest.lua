@@ -1230,12 +1230,36 @@ function Selftest:buildSteps()
             press(tag, "G", 120, 350, 6)
             press(tag, "G", 400, 200, 6)
         end
+        -- debug_selftest_modfx.txt: equip mods whose effects deal their own damage first, so the
+        -- damage log (debug_damage_log.txt) shows how those hits arrive and what deals them.
+        if st.modFx then
+            step("give effect mods", function()
+                local got = {}
+                for _, n in ipairs({ "Bubble Shot", "Fire Strike", "Spark Shot", "Fireball Shot" }) do
+                    if st.loadout:giveWeaponMod(n) then got[#got + 1] = n end
+                end
+                for _, n in ipairs({ "Fire Explosion", "Bubble Blast", "Crystal Strike" }) do
+                    if st.loadout:giveMod("abilityMod", n) then got[#got + 1] = n end
+                end
+                for _, n in ipairs({ "Fire Claws", "Arcane Claws" }) do
+                    if st.loadout:giveMod("meleeMod", n) then got[#got + 1] = n end
+                end
+                st.log("probe: gave " .. table.concat(got, ", "))
+                return 1
+            end)
+        end
         round("OPEN")
         step("block all three", function()
             st.probePhase = nil
             local b = st.session.services.damage
             b:block("weapon"); b:block("melee"); b:block("ability")
             st.log("probe: weapon, melee and ability blocked")
+            -- with effect mods on, let the first round's burn / arcane stacks run out first, so
+            -- every hit after this is from the blocked round
+            if st.modFx then
+                st.log("probe: waiting 25 s for old stacks to run out")
+                return 25
+            end
             return 1
         end)
         round("BLOCKED")

@@ -2,7 +2,7 @@
 return {
     id = "no_shooting",
     name = "No Shooting",
-    description = "Your gun can't hurt enemies (no damage, no stacks).",
+    description = "Your gun and its weapon mods can't hurt enemies (no damage, no stacks).",
     scope = "active_islands",
     stars = 1,
     lobby = true,   -- also on the lobby's target dummies while switched on

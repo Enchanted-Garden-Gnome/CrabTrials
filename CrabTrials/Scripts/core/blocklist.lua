@@ -48,6 +48,16 @@ function Blocklist:isBlocked(source)
 end
 
 -- Runs fn, then reports any source whose blocked state changed. Returns true if `watch` changed.
+-- Does this projectile belong to a blocked source? p = { weaponMods = n, abilityMods = n,
+-- fromWeapon = bool, fromAbility = bool } - a projectile carries the mods of what fired it (the gun's
+-- weapon mods, the ability's ability mods), and the mods' own projectiles (bubbles, sparks) carry them
+-- too. A projectile with neither (a perk's) is never blocked.
+function Blocklist:blocksProjectile(p)
+    if ((p.weaponMods or 0) > 0 or p.fromWeapon) and self:isBlocked("weapon") then return true end
+    if ((p.abilityMods or 0) > 0 or p.fromAbility) and self:isBlocked("ability") then return true end
+    return false
+end
+
 -- No source blocked by anyone.
 function Blocklist:isClear()
     for _, count in pairs(self.counts) do if count > 0 then return false end end

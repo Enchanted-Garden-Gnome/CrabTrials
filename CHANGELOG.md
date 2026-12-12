@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1 (2026-12-11)
+
+- **No Shooting, No Melee, No Abilities and Aura Rizzler now also stop the blocked source's mods.**
+  Effects like Bubble Shot's bubbles, Fire Strike, Fire Explosion's fire area, the elemental
+  storms and the claw mods' burn / arcane stacks no longer hurt enemies while their gun, ability
+  or melee is blocked. Perks are never affected. A shot that hits in the very same frame it's
+  fired can still let a tiny mod hit through.
+
 ## 1.0.0 (2026-12-11)
 
 First release.

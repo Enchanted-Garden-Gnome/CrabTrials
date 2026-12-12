@@ -33,4 +33,11 @@ t.test("assetpaths: unknown kind is an error", function()
     t.ok(not pcall(assetpaths.candidates, "hat", "X"))
 end)
 
+t.test("assetpaths: ability and melee mods", function()
+    t.ok(has(assetpaths.candidates("abilityMod", "Bubble Blast"),
+        "/Game/Blueprint/Pickup/AbilityMod/Epic/DA_AbilityMod_BubbleBlast.DA_AbilityMod_BubbleBlast"))
+    t.ok(has(assetpaths.candidates("meleeMod", "Knockback Claws"),
+        "/Game/Blueprint/Pickup/MeleeMod/Common/DA_MeleeMod_KnockbackClaws.DA_MeleeMod_KnockbackClaws"))
+end)
+
 return t.run()

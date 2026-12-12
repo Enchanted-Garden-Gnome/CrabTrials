@@ -12,6 +12,8 @@ local KINDS = {
     weaponMod = { folder = "WeaponMod", prefix = "WeaponMod", rarities = { "Common", "Epic", "Legendary", "Greed" } },
     perk = { folder = "Perk", prefix = "Perk", rarities = { "Common", "Epic", "Legendary", "Greed" } },
     relic = { folder = "Relic", prefix = "Relic", rarities = { "Greed", "Common", "Epic", "Legendary" } },
+    abilityMod = { folder = "AbilityMod", prefix = "AbilityMod", rarities = { "Common", "Epic", "Legendary", "Greed" } },
+    meleeMod = { folder = "MeleeMod", prefix = "MeleeMod", rarities = { "Common", "Epic", "Legendary", "Greed" } },
 }
 
 -- "Ring Of Favoritism" -> "RingOfFavoritism" (letters and digits only)

@@ -17,7 +17,7 @@ local aura = gift.new {
 return {
     id = "no_attacks",
     name = "Aura Rizzler",
-    description = "You get Damage Aura. Your gun, melee and ability can't hurt enemies (melee can when every enemy left is shielded) - only perks and items can.",
+    description = "You get Damage Aura. Your gun, melee and ability, and their mods, can't hurt enemies (melee can when every enemy left is shielded) - only perks and relics can.",
     scope = "active_islands",
     stars = 1,
     lobby = true,   -- also on the lobby's target dummies while switched on

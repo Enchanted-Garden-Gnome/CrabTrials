@@ -12,8 +12,15 @@
         projectiles spawn get Damage 0 on their class defaults, and any of the player's areas or
         beams in the world dealing Ability damage are zeroed every tick.
       - A blocked hit also loses its debuffs (Ice Blast's ice stacks otherwise burst for damage).
+      - Mods: every projectile carries the mods of what fired it (WeaponMods for the gun, AbilityMods
+        for the ability), and their on-hit effects (Fire Strike, Bubble Shot, Fire Explosion, burn
+        stacks, ...) come from those lists. A new projectile from a blocked source loses its weapon /
+        ability mods, and a mod's own projectile (bubble, spark) also its damage. Its perks stay.
+        Melee has no projectile: while melee is blocked, every melee mod's strength is set to 0.
     When nothing is blocked the hook returns immediately and changes nothing.
 --]]
+local effectsources = require("core.effectsources")
+
 local Damage = {}
 Damage.__index = Damage
 
@@ -113,11 +120,34 @@ function Damage:syncMelee(want)
             end
         end
     end
+    -- melee mods (Fire Claws' burn, Arcane Claws, ...): their strength values, the same way
+    self.meleeModOriginal = self.meleeModOriginal or {}
+    for _, da in ipairs(FindAllOf("CrabMeleeModDA") or {}) do
+        if da:IsValid() then
+            local key = da:GetFullName()
+            if not key:find("Default__", 1, true) then
+                if want then
+                    if self.meleeModOriginal[key] == nil and type(da.BaseBuff) == "number" then
+                        self.meleeModOriginal[key] = { buff = da.BaseBuff, debuff = da.BaseDebuff }
+                    end
+                    if self.meleeModOriginal[key] ~= nil and (da.BaseBuff ~= 0 or da.BaseDebuff ~= 0) then
+                        da.BaseBuff = 0
+                        da.BaseDebuff = 0
+                        changed = changed + 1
+                    end
+                elseif self.meleeModOriginal[key] ~= nil then
+                    da.BaseBuff = self.meleeModOriginal[key].buff
+                    da.BaseDebuff = self.meleeModOriginal[key].debuff
+                    changed = changed + 1
+                end
+            end
+        end
+    end
     if want ~= self.meleeZeroed then
-        self.log(string.format("melee weapons %s (%d changed)", want and "set to 0 damage" or "restored", changed))
+        self.log(string.format("melee weapons and mods %s (%d changed)", want and "set to 0" or "restored", changed))
     end
     self.meleeZeroed = want
-    if not want then self.meleeOriginal = {} end
+    if not want then self.meleeOriginal = {} self.meleeModOriginal = {} end
 end
 
 -- Side effects of each damage source (measured with the damage log: these hit enemies directly,
@@ -237,6 +267,52 @@ function Damage:syncSource(source, want)
     end
 end
 
+-- [effect class full name] = its name in the game's spawnables table ("FireStrike", ...), read once.
+function Damage:effectNames()
+    if self.effectNameMap and next(self.effectNameMap) then return self.effectNameMap end
+    local map = {}
+    pcall(function()
+        local da = FindFirstOf("CrabSpawnablesDA")
+        if not (da and da:IsValid()) then return end
+        da:GetClass():ForEachProperty(function(prop)
+            local name = prop:GetFName():ToString()
+            pcall(function()
+                local v = da[name]
+                if v and v.IsValid and v:IsValid() and v:GetClass():GetFName():ToString():find("Class", 1, true) then
+                    map[v:GetFullName()] = name
+                end
+            end)
+        end)
+    end)
+    self.effectNameMap = map
+    return map
+end
+
+-- The names of the player's equipped mods: { weapon = {...}, ability = {...}, melee = {...} }
+-- (read at most once a second: names are strings, and the checks run every tick).
+function Damage:equippedMods()
+    local now = os.clock()
+    if self.modsCache and now - self.modsCacheAt < 1 then return self.modsCache end
+    local out = { weapon = {}, ability = {}, melee = {} }
+    self.modsCache, self.modsCacheAt = out, now
+    local ps
+    pcall(function() ps = self.gamestate.localController().PlayerState end)
+    if not ps then return out end
+    for source, spec in pairs({ weapon = { "WeaponMods", "WeaponModDA" }, ability = { "AbilityMods", "AbilityModDA" },
+        melee = { "MeleeMods", "MeleeModDA" } }) do
+        pcall(function()
+            local arr = ps[spec[1]]
+            for i = 1, #arr do
+                pcall(function()
+                    local da = arr[i][spec[2]]
+                    if da and da:IsValid() then out[source][#out[source] + 1] = da.Name:ToString() end
+                end)
+            end
+        end)
+    end
+    return out
+end
+
 -- Is this spawned actor one of the player's, from a blocked source?
 function Damage:blockedSpawn(a, me)
     local owner = get(a, "OwningC")
@@ -245,6 +321,19 @@ function Damage:blockedSpawn(a, me)
     local clsName = a:GetClass():GetFullName()
     for source, classes in pairs(self.sourceClasses or {}) do
         if self.blocklist:isBlocked(source) and classes[clsName] then return true end
+    end
+    -- a mod's effect (Fire Strike, Fire Explosion's area, ...) when every source that could have made it
+    -- is blocked
+    local clsFull = a:GetClass():GetFullName()
+    self.effectChildren = self.effectChildren or {}
+    local effect = self:effectNames()[clsFull] or self.effectChildren[clsFull]
+    if effect and effectsources.blocked(effectsources.sources(effect, self:equippedMods()), self.blocklist) then
+        -- what this effect leaves behind (Fire Strike's fire area) belongs to the same mod
+        for _, field in ipairs({ "DamageAreaToSpawn", "ExplosionDamageAreaToSpawn" }) do
+            local child = get(a, field)
+            if child then pcall(function() self.effectChildren[child:GetFullName()] = effect end) end
+        end
+        return true
     end
     if self.blocklist:isBlocked("ability") then
         local typeName = "?"
@@ -259,6 +348,55 @@ function Damage:zeroSpawned(a, me)
 end
 
 local SPAWNED = { "CrabDamageArea", "CrabBeam", "CrabStrike" }
+
+-- The player's projectile, described for blocklist:blocksProjectile; nil when it isn't the player's.
+function Damage:projectileFacts(a, me)
+    local owner   -- (ProjectileInfo is a struct: read through it, not with get())
+    pcall(function() owner = a.ProjectileInfo.OwningC end)
+    if not (owner and owner:IsValid() and owner:GetAddress() == me) then return nil end
+    local p = { weaponMods = 0, abilityMods = 0 }
+    pcall(function() p.weaponMods = #a.WeaponMods end)
+    pcall(function() p.abilityMods = #a.AbilityMods end)
+    pcall(function() p.lesser = (tonumber(a.ProjectileInfo.LesserProjectileType) or 0) ~= 0 end)
+    local da
+    pcall(function() da = a.ProjectileInfo.ProjectileDA end)
+    if da and da:IsValid() then
+        local ps
+        pcall(function() ps = self.gamestate.localController().PlayerState end)
+        local function same(field)
+            local ok, yes = pcall(function()
+                local own = ps[field].ProjectileDA
+                return own and own:IsValid() and own:GetAddress() == da:GetAddress()
+            end)
+            return ok and yes == true
+        end
+        if ps then p.fromWeapon, p.fromAbility = same("WeaponDA"), same("AbilityDA") end
+    end
+    return p
+end
+
+-- A projectile from a blocked source: no weapon / ability mods (so no on-hit mod effects), and a
+-- mod's own projectile deals nothing. Perks on it are left alone.
+function Damage:stripProjectile(a, me)
+    local p = self:projectileFacts(a, me)
+    if not (p and self.blocklist:blocksProjectile(p)) then return end
+    if p.weaponMods > 0 then pcall(function() a.WeaponMods:Empty() end) end
+    if p.abilityMods > 0 then pcall(function() a.AbilityMods:Empty() end) end
+    if p.lesser then
+        for _, field in ipairs({ "ExplosionDamageInfo", "ProximityDamageInfo", "AuraDamageInfo" }) do
+            pcall(function()
+                local info = a[field]
+                info.Damage = 0
+                pcall(function() info.Debuffs:ForEach(function(_, e) e:get().DebuffStack = 0 end) end)
+            end)
+        end
+    end
+    self.strippedProjectiles = (self.strippedProjectiles or 0) + 1
+    if self.strippedProjectiles <= 3 or self.strippedProjectiles % 100 == 0 then
+        self.log(string.format("stripped a projectile's mods (%d weapon, %d ability%s) - %d so far", p.weaponMods,
+            p.abilityMods, p.lesser and ", a mod's own projectile" or "", self.strippedProjectiles))
+    end
+end
 
 -- Every tick while anything is blocked: catch data loaded later, and the player's spawned
 -- areas / beams / strikes from a blocked source (safety net for the new-object hook).
@@ -275,6 +413,9 @@ function Damage:tick()
     end
     for _, cls in ipairs(SPAWNED) do
         for _, a in ipairs(FindAllOf(cls) or {}) do self:zeroSpawned(a, me) end
+    end
+    for _, a in ipairs(FindAllOf("CrabProjectile") or {}) do
+        if a:IsValid() then self:stripProjectile(a, me) end
     end
 end
 
@@ -315,6 +456,17 @@ function Damage:install(blocklist)
             if not ok then self.log("new damage actor error: " .. tostring(err)) end
         end)
     end
+    -- New projectiles: stripped on the next frame, once the spawner has filled them in.
+    NotifyOnNewObject("/Script/CrabChampions.CrabProjectile", function(obj)
+        if not self:anyBlocked() then return end
+        ExecuteInGameThread(function()
+            local ok, err = pcall(function()
+                local pawn = self.gamestate.localPlayer()
+                if pawn and obj:IsValid() then self:stripProjectile(obj, pawn:GetAddress()) end
+            end)
+            if not ok then self.log("projectile hook error: " .. tostring(err)) end
+        end)
+    end)
     -- Catch melee weapons that were loaded after melee got blocked.
     RegisterHook(MELEE, function()
         if not (self.blocklist and self.blocklist:isBlocked("melee")) then return end

@@ -89,10 +89,10 @@ practice). **Whole run** means it's active for the entire run.
 
 | Challenge | Stars | Active | What it does |
 |---|---|---|---|
-| No Shooting | ★ | Fights only | Your gun can't hurt enemies (no damage, no stacks). |
-| No Melee | ★ | Fights only | Your melee can't hurt enemies, unless every enemy left is shielded. |
-| No Abilities | ★ | Fights only | Your ability can't hurt enemies. |
-| Aura Rizzler | ★ | Fights only | You get Damage Aura. Your gun, melee and ability can't hurt enemies (melee can when every enemy left is shielded) - only perks and items can. |
+| No Shooting | ★ | Fights only | Your gun and its weapon mods can't hurt enemies (no damage, no stacks). |
+| No Melee | ★ | Fights only | Your melee and melee mods can't hurt enemies, unless every enemy left is shielded. |
+| No Abilities | ★ | Fights only | Your ability and ability mods can't hurt enemies. |
+| Aura Rizzler | ★ | Fights only | You get Damage Aura. Your gun, melee and ability, and their mods, can't hurt enemies (melee can when every enemy left is shielded) - only perks and relics can. |
 | Ninja | ★★ | Whole run | No weapon mods (salvage only). |
 | Peasant | ★★ | Whole run | Common items only: anything rarer is salvage only. Consumables are fine. |
 | Tamotoa | ★★ | Whole run | No Common items (salvage only). Consumables are fine. |
