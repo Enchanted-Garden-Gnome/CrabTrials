@@ -9,7 +9,7 @@
 
 # Crab Trials
 
-- **33 challenges**, each rated 1-5 stars for difficulty.
+- **35 challenges**, each rated 1-5 stars for difficulty.
 - **The rules are enforced, not just tracked.** A locked item can't be picked up, a locked portal
   won't open, and the prompt tells you why ("CAN'T PICK UP (NINJA)"). You can't fail a
   challenge by accident: dying is the only way to lose.
@@ -61,6 +61,8 @@ your records.
    - The footer shows how many challenges are on and how many you've beaten.
 2. **Start a new run.** Your challenges lock in when the run starts and can't be changed until
    you're back in the lobby.
+   - Whenever the lobby loads (after a run, or "Quit to lobby"), every challenge you have switched
+     on is set up again, so items it gives you (like Aura Rizzler's Damage Aura) come back.
    - Some challenges need a certain loadout (e.g. Gangster needs the Minigun). The New Run portal
      stays closed until you have it, and the menu shows what's missing in red.
    - Some challenges can't be combined (Lady Luck rerolls your loadout, so it can't be combined
@@ -97,7 +99,7 @@ practice). **Whole run** means it's active for the entire run.
 | Peasant | ★★ | Whole run | Common items only: anything rarer is salvage only. Consumables are fine. |
 | Tamotoa | ★★ | Whole run | No Common items (salvage only). Consumables are fine. |
 | BFF Tony | ★★★ | Whole run | Outside shops, every item is salvage only. Shops work normally. |
-| Oh Health | ★ | Whole run | Healing first: while a chest holds a healing item its other items are locked, and Health portals lock the other portals. |
+| Oh Health | ★ | Whole run | Health first: while a chest holds a health item its other items are locked, and Health portals lock the other portals. |
 | Greedy | ★ | Whole run | Greed and Economy first: while a chest holds one its other items are locked, Greed and Economy portals lock the others, and portals stay locked while one is left on the island. |
 | Lumbering | ★★ | Whole run | No Speed items (salvage only). Big Shot, Ring of Power and Ring of Tankiness come first in chests, and portals stay locked while one is left on the island. |
 | Chaos | ★ | Whole run | Enhancement mods only: other weapon mods are locked while one is on offer, otherwise salvage only. Anvil portals come first, and shops stay locked while an Enhancement totem is unused. |
@@ -122,9 +124,15 @@ practice). **Whole run** means it's active for the entire run.
 | Button-Masher | ★★ | Whole run | Outside shops you can't pick up, salvage or open chests - auto-loot does it after each clear. |
 | Realist | ★★ | Whole run | Military weapons only (needed to start; others locked). Enhancement and extra-projectile mods are salvage only, and Enhancement totems are locked. |
 | Dragon's Hoard | ★★★ | Whole run | You start with every Greed relic. |
+| Looter Shooter | ★★★ | Whole run | You start with Rare Treasure, Bounty Hunter and Driller. Chests are locked (reward chests are emptied for you). |
+| Randomizer | ★★★ | Whole run | At the start of every island your mods, perks and relics are randomized, like using a Randomizer totem. |
 
 **Salvage only** means you can't take the item, but you can still salvage it (X) for crystals.
 **Locked** means you can't do either.
+
+**Can't be combined:** Randomizer can't be on together with Looter Shooter, Dragon's Hoard, Spin
+Cycle or Aura Rizzler (its first roll would take away the items they give you), and Lady Luck
+can't be on with a challenge that needs a particular weapon, ability or melee.
 
 ## Records and settings
 
@@ -231,7 +239,10 @@ ctx.services.world:block(id, "drop", name .. ": no dropping")   -- also "slots",
 ctx.services.world:remove(id)
 ```
 
-Other ready-made rules: `holdPortals`, `totemsFirst`, `spendFirst` and `lockPaid`.
+Other ready-made rules: `holdPortals`, `totemsFirst`, `spendFirst` and `lockPaid`. Wishes:
+`ctx.services.world:want(id, "rocks")` (health rocks can't be broken), `"autoloot"` (auto-loot
+after each clear) and `"emptychests"` (reward chests are emptied for nothing, so locked chests
+don't keep the portals shut).
 
 **Damage:** stop your gun, melee or ability from hurting enemies.
 
@@ -271,6 +282,9 @@ activate = function(ctx)
 end,
 deactivate = function() end,
 ```
+
+**The Randomizer totem:** `ctx.services.randomizer:trigger()` uses the game's own Randomizer
+totem for the player (it returns `false` if the game isn't ready yet). See Randomizer.
 
 **Counters and limits:** `ctx.services.watch:add(id, fn)` runs `fn(state)` on every game poll
 during the run. `ctx.services.player` gives `damageTaken()` and `kill()`, and
@@ -336,7 +350,7 @@ Bug reports, new challenges and fixes are welcome.
 
 ## Changes
 
-See [CHANGELOG.md](CHANGELOG.md). The version is logged at startup ("Crab Trials 1.0.0: loaded 33
+See [CHANGELOG.md](CHANGELOG.md). The version is logged at startup ("Crab Trials 1.0.0: loaded 35
 challenges").
 
 ## License

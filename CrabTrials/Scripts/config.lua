@@ -79,6 +79,11 @@ return {
             "High Roller", "Hoarder Backpack", "Upgrade Ring", "Mega Greed" },
     },
 
+    -- Looter Shooter: the perks you start with (chests are locked, so these are your loot).
+    LooterShooter = {
+        Perks = { "Rare Treasure", "Bounty Hunter", "Driller" },
+    },
+
     -- How long the "Challenge complete" popup stays on screen.
     PopupSeconds = 5,
 

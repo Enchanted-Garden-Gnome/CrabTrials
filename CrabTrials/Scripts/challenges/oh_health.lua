@@ -1,19 +1,22 @@
 -- Chest priority: ctx.services.items:addPriority (core/itemrules.lua).
--- While a chest still holds a Healing-tagged item, its other items are locked.
+-- While a chest still holds a health item, its other items are locked. A health item is one from the
+-- game's Health loot pool (the same pool as Health portals): Vitality, Mango, the armor rings, ...
+-- Not the item's "Healing" tag: that's a build tag most health items don't have, and it's also on
+-- items like the Vampire melee mod.
 -- Portal half: a Health portal locks the other portals.
 local worldrules = require("core.worldrules")
 
 return {
     id = "oh_health",
     name = "Oh Health",
-    description = "Healing first: while a chest holds a healing item its other items are locked, and Health portals lock the other portals.",
+    description = "Health first: while a chest holds a health item its other items are locked, and Health portals lock the other portals.",
     scope = "whole_run",
     stars = 1,
     activate = function(ctx)
         ctx.services.world:add(ctx.challenge.id, worldrules.portalPriority(
             ctx.challenge.name .. ": Health portals first", function(p) return p.pool == "Health" end))
-        ctx.services.items:addPriority(ctx.challenge.id, ctx.challenge.name .. ": healing items first",
-            function(item) return item.tag == "Healing" end)
+        ctx.services.items:addPriority(ctx.challenge.id, ctx.challenge.name .. ": health items first",
+            function(item) return item.lootPool == "Health" end)
     end,
     deactivate = function(ctx)
         ctx.services.world:remove(ctx.challenge.id)

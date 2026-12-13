@@ -155,6 +155,38 @@ function Session:syncLobby()
     end
 end
 
+-- A lobby map has just loaded (back from a run, or "Quit to lobby" while in the lobby): the game
+-- has reset your items, so every switched-on challenge starts over - its lobby effect off,
+-- onSwitch(on) again (lobby gifts come back), its lobby effect on. One that can't be applied
+-- again (no room, an error) is switched off, and chat says so.
+function Session:restartLobby()
+    self.lobbyActive = self.lobbyActive or {}
+    for _, c in ipairs(self.challenges) do
+        if self.lobbyActive[c.id] then
+            self.lobbyActive[c.id] = nil
+            local ctx = { log = self.log, notify = self.notify, state = {}, services = self.services, challenge = c,
+                run = { isNew = false, restored = false, lobby = true } }
+            local ok, err = pcall(EFFECT.deactivate, c, ctx)
+            if not ok then self.log(string.format("challenge %s lobby deactivate failed: %s", c.id, tostring(err))) end
+        end
+    end
+    local again = 0
+    for _, c in ipairs(self.challenges) do
+        if self.selection[c.id] then
+            if self:callSwitch(c, true) then
+                again = again + 1
+            else
+                self.selection[c.id] = nil
+                self.log(string.format("challenge %s switched off: it couldn't be applied again in the lobby", c.id))
+                if self.notify then self.notify(c.name .. " was switched off: it couldn't be applied again") end
+            end
+        end
+    end
+    if again > 0 then self.log(string.format("lobby loaded - %d switched-on challenge(s) applied again", again)) end
+    self.blockersCache = nil
+    self:syncLobby()
+end
+
 -- Lobby switch callback (challenge.onSwitch). Switching on is refused when it errors or
 -- returns false; switching off always goes through.
 function Session:callSwitch(challenge, on)
@@ -480,6 +512,9 @@ function Session:update(state)
     self.blockersCache = nil   -- the loadout may have changed since the last poll
     if type(state) ~= "table" then return end
     local inLobby = state.islandType == "Lobby"
+    -- state.mapLoad counts loaded maps (main.lua; nil until the player is ready): a new count in the
+    -- lobby means a freshly loaded lobby map.
+    local newLobbyMap = inLobby and state.mapLoad ~= nil and state.mapLoad ~= self.lobbyMapLoad
 
     if self.mode == "lobby" then
         if not inLobby then
@@ -495,7 +530,11 @@ function Session:update(state)
         end
     elseif inLobby then
         self:backToLobby(state)
-        self:syncLobby()
+        if not newLobbyMap then self:syncLobby() end   -- restartLobby below does it otherwise
+    end
+    if newLobbyMap then
+        self.lobbyMapLoad = state.mapLoad
+        self:restartLobby()
     end
     self.seenFirst = true
 

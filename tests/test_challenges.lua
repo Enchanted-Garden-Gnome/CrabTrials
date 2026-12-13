@@ -26,7 +26,7 @@ local KNOWN_IDS = { "no_shooting", "no_melee", "no_abilities", "no_attacks", "ni
     "feelin_lucky", "grounded", "backasswards", "rebind_purgatory", "rebind_hell", "rebind_roulette",
     "lady_luck", "gangster", "spin_cycle", "crab_bender", "teflon",
     "spiritualist", "spendthrift", "specialist", "miser", "fragile", "iridias_pain", "iridias_hell",
-    "button_masher", "realist", "dragons_hoard" }
+    "button_masher", "realist", "dragons_hoard", "looter_shooter", "randomizer" }
 
 t.test("every challenge file loads cleanly", function()
     local _, list, logs = loadReal()
@@ -175,9 +175,9 @@ local function priorityVerdicts(id)
     return v, items, ctx, challenge
 end
 
-t.test("Oh Health: a healing item locks the rest of its chest until none is left", function()
+t.test("Oh Health: a health item locks the rest of its chest until none is left", function()
     local v = priorityVerdicts("oh_health")
-    local HEAL = { tag = "Healing", name = "Heal" }
+    local HEAL = { lootPool = "Health", name = "Heal" }
     t.eq(v("chest", { name = "Big Shot" }, { HEAL }), "locked")
     t.eq(v("chest", HEAL, { { name = "Big Shot" } }), "allowed")
     t.eq(v("chest", HEAL, { HEAL }), "allowed")
@@ -186,6 +186,19 @@ t.test("Oh Health: a healing item locks the rest of its chest until none is left
     -- loose items aren't touched
     t.eq(v("ground", { name = "Big Shot" }, { HEAL }), "allowed")
     t.eq(v(nil, { name = "Big Shot" }), "allowed")
+end)
+
+t.test("Oh Health: health items are the game's Health loot pool, whatever their tag", function()
+    local v = priorityVerdicts("oh_health")
+    -- measured in game: Vitality is in the Health pool with the HighHealth tag, Mango has no tag;
+    -- a melee mod outside the Health pool must not count as healing just for its tag
+    local VITALITY = { category = "Perk", name = "Vitality", tag = "HighHealth", lootPool = "Health" }
+    local MANGO = { category = "Perk", name = "Mango", tag = "None", lootPool = "Health" }
+    local MELEE = { category = "MeleeMod", name = "Some Melee Mod", tag = "Healing", lootPool = "Damage" }
+    t.eq(v("chest", VITALITY, { MELEE }), "allowed", "the health item can be taken")
+    t.eq(v("chest", MELEE, { VITALITY }), "locked", "the other item waits")
+    t.eq(v("chest", MELEE, { MANGO }), "locked", "an untagged health item counts too")
+    t.eq(v("chest", { name = "Big Shot" }, { MELEE }), "allowed", "a Healing tag alone isn't a health item")
 end)
 
 t.test("Greedy: Greed rarity or Economy pool locks the rest of its chest", function()
@@ -257,7 +270,7 @@ t.test("Oh Health plus Greedy: a chest with both kinds never deadlocks", functio
     for _, id in ipairs({ "oh_health", "greedy" }) do
         byId[id].activate(ctxWith(blocklist.new(config.DamageTypes), items, byId[id]))
     end
-    local H, G, X = { tag = "Healing" }, { rarity = "Greed" }, { name = "Other" }
+    local H, G, X = { lootPool = "Health" }, { rarity = "Greed" }, { name = "Other" }
     t.eq(items:verdict(grouped("chest", H, { G, X })), "allowed")
     t.eq(items:verdict(grouped("chest", G, { H, X })), "allowed")
     t.eq(items:verdict(grouped("chest", X, { H, G })), "locked")

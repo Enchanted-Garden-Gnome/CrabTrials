@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.1.0 (2026-12-13)
+
+- **New challenge: Looter Shooter** (★★★). You start with Rare Treasure, Bounty Hunter and
+  Driller, and every chest is locked, so your loot comes from enemies and rocks. Reward chests are
+  emptied for you once an island is cleared (the game won't open the portals until they're
+  opened), and you get nothing from them.
+- **New challenge: Randomizer** (★★★). At the start of every island the mod uses the game's own
+  Randomizer totem for you: your mods, perks and relics are rerolled; your weapon, ability and
+  melee stay. It can't be combined with challenges that give you items (Looter Shooter, Dragon's
+  Hoard, Spin Cycle, Aura Rizzler).
+- **Fix:** switched-on challenges are set up again whenever the lobby loads (after a run, or
+  "Quit to lobby" in the lobby). Before, Aura Rizzler stayed on but its Damage Aura was gone, and
+  the same went for the other challenges that hand out items.
+- **Fix: Oh Health** picked the wrong items in chests. It went by the game's "Healing" tag, which
+  most health items (Vitality, Mango, the armor rings, ...) don't have and the Vampire melee mod
+  does. It now uses the game's Health loot pool, the same one as Health portals.
+- Chat messages that list three or more items now read "A, B and C".
+
 ## 1.0.1 (2026-12-11)
 
 - **No Shooting, No Melee, No Abilities and Aura Rizzler now also stop the blocked source's mods.**

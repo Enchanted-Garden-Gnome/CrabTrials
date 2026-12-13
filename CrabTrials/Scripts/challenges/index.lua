@@ -38,4 +38,6 @@ return {
     "button_masher",
     "realist",
     "dragons_hoard",
+    "looter_shooter",
+    "randomizer",
 }

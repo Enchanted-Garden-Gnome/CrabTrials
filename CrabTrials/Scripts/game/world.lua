@@ -211,6 +211,7 @@ function World:interactBlock(target)
 end
 
 function World:onInteract(targetParam)
+    if self.modUsing then return end
     local target = targetParam:get()
     if not valid(target) then return end
     local reason = self:interactBlock(target)
@@ -219,6 +220,15 @@ function World:onInteract(targetParam)
         targetParam:set(nil)
         self:say(reason)
     end
+end
+
+-- The mod itself uses something for the player (the Randomizer challenge's totem): no lock
+-- applies to that one interaction.
+function World:useAsMod(player, target)
+    self.modUsing = true
+    local ok, err = pcall(function() player:ServerInteract(target) end)
+    self.modUsing = false
+    if not ok then error(err, 0) end
 end
 
 function World:onSalvage(pickupParam)
@@ -275,6 +285,31 @@ local function chestPickups(c, skip)
         end
     end) end)
     return list
+end
+
+-- The "emptychests" wish (Looter Shooter). Measured in the game: the portals come once every
+-- reward chest has been opened (taking the items isn't needed), and a salvage from far away does
+-- nothing. So the mod opens each reward chest itself and switches its items off, the way the game
+-- leaves an item that was picked up: nobody gets anything from them.
+local function switchOff(pickup)
+    pickup.bIsPickupDeactivated = true
+    pcall(function() pickup:OnRep_IsPickupDeactivated() end)
+end
+
+-- Returns how many items it switched off.
+function World:emptyRewardChests(player)
+    local n = 0
+    for _, c in ipairs(FindAllOf("CrabChest") or {}) do
+        if isRewardChest(c) then
+            if c.SpawnedPickups:GetArrayNum() == 0 then self:useAsMod(player, c) end
+            for _, p in ipairs(chestPickups(c)) do
+                switchOff(p)
+                n = n + 1
+            end
+        end
+    end
+    if n > 0 then self.log(string.format("reward chests emptied: %d item(s)", n)) end
+    return n
 end
 
 function World:takingOver()
@@ -703,6 +738,21 @@ function World:tick(state, now)
     elseif next(self.rocks) then
         self:releaseRocks()
         self.lastRockCount = 0
+    end
+
+    -- Looter Shooter: once a (non-shop) island is cleared, its reward chests are emptied for nothing
+    -- (the game only opens the portals once every reward chest has been looted).
+    if self.worldRules:wants("emptychests") and state.matchState == "ClearedIsland" and state.islandType ~= "Shop"
+        and now >= (self.emptyChestsAt or 0) then
+        self.emptyChestsAt = now + 0.2
+        local player = self.gamestate.localPlayer()
+        if player then
+            local ok, err = pcall(self.emptyRewardChests, self, player)
+            if not ok and not self.emptyErrorLogged then
+                self.emptyErrorLogged = true
+                self.log("couldn't empty the reward chests: " .. tostring(err))
+            end
+        end
     end
 
     -- Button-Masher: once a (non-shop) island is cleared, auto-loot twice (chests spill quickly,

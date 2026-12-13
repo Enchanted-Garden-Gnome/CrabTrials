@@ -149,6 +149,8 @@ local equipJob = require("core.loadoutjob").new {
     log = log,
     notify = function(text) pcall(gamestate.notify, text) end,
 }
+-- The Randomizer challenge's totem (game/randomizer.lua), set up once the world hooks exist below.
+local randomizerGame = nil
 -- Every service a challenge can use (ctx.services); see docs/adding-challenges.md.
 local services = {
     damage = blocklist, items = itemRules, world = worldRules, controls = controls, rng = math.random,
@@ -157,6 +159,7 @@ local services = {
         return (gs and gs:IsValid()) and gamestate.modifiers(gs) or {}
     end },
     equip = equipJob, loadout = loadoutGame, watch = runWatchers, player = playerGame, meter = damageMeter,
+    randomizer = { trigger = function() return randomizerGame ~= nil and randomizerGame:trigger() end },
 }
 
 local session = sessionModule.new {
@@ -197,6 +200,7 @@ local worldGame = require("game.world").new {
     island = function() return lastIslandType end,
 }
 worldGame:install()
+randomizerGame = require("game.randomizer").new { gamestate = gamestate, log = log, world = worldGame }
 
 -- True from a portal countdown until the next island is up (see the map change step in tick).
 local mapChanging = false
@@ -242,6 +246,18 @@ dev = require("game.devtools").new {
 
 local lastStateText = nil
 local mapWatch = require("core.mapchange").new()
+-- Maps loaded so far (counted by the ClientRestart hook below). The session gets the count as
+-- state.mapLoad once the new map has settled and the player is there: a new count in the lobby
+-- makes every switched-on challenge apply itself again (core/session.lua, restartLobby).
+local mapLoads, mapLoadedAt = 0, 0
+local MAP_SETTLE_SECONDS = 1
+local function settledMapLoad()
+    if mapLoads == 0 or os.clock() - mapLoadedAt < MAP_SETTLE_SECONDS then return nil end
+    local pc = gamestate.localController()
+    local ps = pc and pc.PlayerState
+    if not (ps and ps:IsValid() and gamestate.localPlayer()) then return nil end
+    return mapLoads
+end
 local lastOnlyShielded = false
 local shieldTicks = 0
 local function tick()
@@ -259,6 +275,7 @@ local function tick()
         end
     end
     lastIslandType = state.islandType
+    state.mapLoad = settledMapLoad()
     step = "map change"
     -- A map change (core/mapchange.lua): take our on-screen widgets down and pause item checks
     -- until the island is up, then rebuild them fresh for the new map.
@@ -336,6 +353,7 @@ end
 
 -- Start watching only once a player exists (after the first map has loaded), to keep startup light.
 RegisterHook("/Script/Engine.PlayerController:ClientRestart", function()
+    mapLoads, mapLoadedAt = mapLoads + 1, os.clock()
     local ok, err = pcall(startPolling)
     if not ok then log("error: " .. errText(err)) end
 end)

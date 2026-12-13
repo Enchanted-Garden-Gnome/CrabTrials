@@ -722,6 +722,327 @@ function Selftest:buildSteps()
         end)
     end
 
+    -- Randomizer (debug_selftest_random.txt): items given in the lobby and every totem locked by a
+    -- test rule; islands 1 and 2 each start with one roll (the items change, the player isn't hurt).
+    if st.randomTest then
+        local function inv()
+            local ps = st:ps()
+            local out = {}
+            local function add(arr, field)
+                for i = 1, #arr do
+                    local ok, n = pcall(function() return arr[i][field].Name:ToString() end)
+                    out[#out + 1] = ok and n or "?"
+                end
+            end
+            add(ps.WeaponMods, "WeaponModDA"); add(ps.Perks, "PerkDA"); add(ps.Relics, "RelicDA")
+            table.sort(out)
+            return table.concat(out, ", ")
+        end
+        local function health()
+            local h
+            pcall(function() h = tonumber(st:pawn().HC.HealthInfo.CurrentHealth) end)
+            return h
+        end
+        local function rolls() return st.data.rolls or 0 end
+        local function clear(state)
+            if state.matchState == "ClearedIsland" then return true end
+            for _, e in ipairs(FindAllOf("CrabEnemyC") or {}) do
+                if valid(e) and not e.bIsEliminated then st:hit(e, 10000000, "Unblockable") end
+            end
+            return false
+        end
+        local function newRun()
+            for _, p in ipairs(st:portals()) do
+                if p:GetFName():ToString():find("NewRun", 1, true) then st:pawn():ServerInteract(p) end
+            end
+        end
+        step("random: lobby", function()
+            local r = st.session.services.randomizer
+            local orig = r.trigger
+            r.trigger = function(...)
+                local before = health()
+                local ok = orig(...)
+                if ok then
+                    st.data.rolls = rolls() + 1
+                    st.data.hurt = (st.data.hurt or 0) + math.max(0, (before or 0) - (health() or 0))
+                    st.log(string.format("random test: roll %d, health %s -> %s", rolls(), tostring(before), tostring(health())))
+                end
+                return ok
+            end
+            for _, n in ipairs({ "Spiral Shot", "Bubble Shot" }) do st.loadout:giveWeaponMod(n) end
+            st.loadout:givePerk("Damage Aura")
+            st.loadout:giveRelic("Ring Of Luck")
+            st.data.lobbyInv = inv()
+            st.log("random test: lobby items " .. st.data.lobbyInv)
+            st:check(st.session:setOn("randomizer", true), "Randomizer switches on", "")
+            st:check(not st.session:setOn("looter_shooter", true), "Looter Shooter can't be combined with it", "")
+            st.worldRules:add(OWNER, worldrules.lockKinds("Selftest: totems locked", { totem = true }))
+            newRun()
+            return 2
+        end)
+        step("random: island 1", function(state)
+            if not (state.island == 1 and state.matchState == "StartedIsland") then return { again = 0.25 } end
+            return 2
+        end, 90)
+        step("random: island 1 rolled", function(state)
+            local now = inv()
+            st:check(rolls() == 1, "island 1 starts with one roll, through the totem lock", "rolls " .. rolls())
+            st:check(now ~= st.data.lobbyInv, "the items were randomized", st.data.lobbyInv .. " -> " .. now)
+            st:check(st.data.hurt == 0, "the player isn't hurt by the roll", "health lost " .. tostring(st.data.hurt))
+            st.data.island1Inv = now
+            return 1
+        end)
+        step("random: clear island 1", function(state)
+            if not clear(state) then return { again = 1 } end
+            st.data.cleared = 0
+            return 0
+        end, 60)
+        step("random: island 1 cleared", function()
+            st.data.cleared = st.data.cleared + 1
+            if st.data.cleared < 4 then return { again = 1 } end
+            st:check(rolls() == 1, "no roll again while island 1 lasts", "rolls " .. rolls())
+            return 0
+        end)
+        step("random: portal", function(state)
+            if state.matchState == "PortalCountdown" or state.island >= 2 then return 1 end
+            -- portals only come once every reward chest has been looted
+            if #st:portals() == 0 then st:pawn():ServerAutoLoot() return { again = 3 } end
+            for _, p in ipairs(st:portals()) do
+                if not p:GetFName():ToString():find("NewRun", 1, true) then
+                    st:teleportNear(p)
+                    st:pawn():ServerInteract(p)
+                    break
+                end
+            end
+            return { again = 2 }
+        end, 40)
+        step("random: island 2", function(state)
+            if not (state.island == 2 and (state.matchState == "StartedIsland" or state.matchState == "ClearedIsland")) then
+                return { again = 0.5 }
+            end
+            return 3
+        end, 90)
+        step("random: island 2 rolled", function()
+            local now = inv()
+            st:check(rolls() == 2, "island 2 starts with a roll too", "rolls " .. rolls())
+            st.log("random test: island 2 items " .. now)
+            st.worldRules:remove(OWNER)
+            return { gotoEnd = true }
+        end)
+    end
+
+    -- Looter Shooter (debug_selftest_looter.txt): switching on gives its three perks, and the new
+    -- run's reward chest won't open.
+    if st.looterTest then
+        local function clear(state)
+            if state.matchState == "ClearedIsland" then return true end
+            for _, e in ipairs(FindAllOf("CrabEnemyC") or {}) do
+                if valid(e) and not e.bIsEliminated then st:hit(e, 10000000, "Unblockable") end
+            end
+            return false
+        end
+        step("looter: watch the mod's own chest opening", function()
+            local wg = st.worldGame
+            local orig = wg.useAsMod
+            wg.useAsMod = function(this, player, target)
+                local before = st:crystals()
+                orig(this, player, target)
+                st.data.opens = (st.data.opens or 0) + 1
+                st.data.openGain = (st.data.openGain or 0) + (st:crystals() - before)
+            end
+            return 0
+        end)
+        step("looter: switch on", function()
+            local before = {}
+            for _, p in ipairs(st.loadout:perks()) do before[p.name] = true end
+            st:check(st.session:setOn("looter_shooter", true), "Looter Shooter switches on", "")
+            local got = {}
+            for _, p in ipairs(st.loadout:perks()) do if not before[p.name] then got[#got + 1] = p.name end end
+            table.sort(got)
+            st:check(table.concat(got, ", ") == "Bounty Hunter, Driller, Rare Treasure", "it gives its three perks",
+                table.concat(got, ", "))
+            for _, p in ipairs(st:portals()) do
+                if p:GetFName():ToString():find("NewRun", 1, true) then st:pawn():ServerInteract(p) end
+            end
+            return 2
+        end)
+        step("looter: island 1", function(state)
+            if not (state.island == 1 and state.matchState == "StartedIsland") then return { again = 1 } end
+            return 2
+        end, 90)
+        step("looter: clear", function(state)
+            if not clear(state) then return { again = 1 } end
+            local ps = st:ps()
+            st.data.cry, st.data.salv, st.data.inv = st:crystals(), ps.NumTimesSalvaged, st:inventoryCount()
+            return 0.5
+        end, 60)
+        step("looter: a reward chest won't open for you", function()
+            local chest
+            for _, c in ipairs(FindAllOf("CrabChest") or {}) do if valid(c) then chest = c break end end
+            if not chest then st:result("SKIP", "a reward chest won't open for you", "no chest on island 1") return 0 end
+            local why = st.worldGame:interactBlock(chest)
+            st:check(why == "Looter Shooter: chests are locked", "a reward chest won't open for you", tostring(why))
+            st.data.t = 0
+            return 1
+        end)
+        step("looter: the portals come anyway", function()
+            st.data.t = st.data.t + 1
+            if #st:portals() == 0 and st.data.t < 15 then return { again = 1 } end
+            local live = 0
+            for _, c in ipairs(FindAllOf("CrabChest") or {}) do
+                pcall(function() c.SpawnedPickups:ForEach(function(_, e)
+                    local p = e:get()
+                    if valid(p) and not p.bIsPickupDeactivated then live = live + 1 end
+                end) end)
+            end
+            st:check(#st:portals() > 0, "the reward chests are emptied and the portals open", #st:portals() .. " portals after " .. st.data.t .. " s")
+            st:check(live == 0, "nothing is left lying in the chests", live .. " left")
+            st:check((st.data.openGain or 0) == 0 and st.data.opens and st.data.opens > 0 and st:inventoryCount() == st.data.inv,
+                "you get nothing from them", string.format("%s chest(s) opened by the mod, crystals gained by that %s, items %d -> %d",
+                    tostring(st.data.opens), tostring(st.data.openGain), st.data.inv, st:inventoryCount()))
+            -- try to take one of the emptied items yourself
+            for _, c in ipairs(FindAllOf("CrabChest") or {}) do
+                local done = false
+                pcall(function() c.SpawnedPickups:ForEach(function(_, e)
+                    local p = e:get()
+                    if not done and valid(p) then
+                        done = true
+                        st.data.gone = p
+                    end
+                end) end)
+                if st.data.gone then break end
+            end
+            if st.data.gone then
+                st:teleportNear(st.data.gone)
+                st.data.inv = st:inventoryCount()
+                st.data.cry = st:crystals()
+                st:pawn():ServerInteract(st.data.gone)
+                st:pawn():ServerSalvage(st.data.gone)
+            end
+            return 1.5
+        end, 30)
+        step("looter: an emptied item can't be taken or salvaged", function()
+            if not st.data.gone then st:result("SKIP", "an emptied item can't be taken or salvaged", "no item") return 0 end
+            st:check(st:inventoryCount() == st.data.inv and st:crystals() == st.data.cry, "an emptied item can't be taken or salvaged",
+                string.format("items %d -> %d, crystals %d -> %d", st.data.inv, st:inventoryCount(), st.data.cry, st:crystals()))
+            return 0.5
+        end)
+        step("looter: on to island 2", function(state)
+            if state.island >= 2 then
+                st:check(true, "the run goes on to island 2", "")
+                st.session:setOn("looter_shooter", false)
+                return { gotoEnd = true }
+            end
+            if state.matchState ~= "PortalCountdown" then
+                for _, p in ipairs(st:portals()) do st:teleportNear(p) st:pawn():ServerInteract(p) break end
+            end
+            return { again = 2 }
+        end, 60)
+    end
+
+    -- Item tags probe (debug_selftest_tags.txt): logs every loaded item's type, tag and loot pool.
+    if st.tagsProbe then
+        step("tags: dump", function()
+            local gs = st.gamestate
+            local n = 0
+            for _, cls in ipairs({ "CrabWeaponModDA", "CrabAbilityModDA", "CrabMeleeModDA", "CrabPerkDA", "CrabRelicDA" }) do
+                for _, da in ipairs(FindAllOf(cls) or {}) do
+                    if valid(da) and not da:GetFullName():find("Default__", 1, true) then
+                        pcall(function()
+                            st.log(string.format("tags probe: %s | %s | tag=%s | pool=%s | %s", cls, da.Name:ToString(),
+                                gs.enumName("ECrabPickupTag", da.PickupTag), gs.enumName("ECrabLootPool", da.LootPool),
+                                da.Description:ToString()))
+                            n = n + 1
+                        end)
+                    end
+                end
+            end
+            st.log("tags probe: " .. n .. " items")
+            return { gotoEnd = true }
+        end)
+    end
+
+    -- Lobby reload (debug_selftest_reload.txt): Aura Rizzler switched on, then the lobby is loaded
+    -- again - from the lobby, and from a run - and its Damage Aura must be given again each time.
+    if st.reloadTest then
+        local function hasAura()
+            for _, p in ipairs(st.loadout:perks()) do if p.name == "Damage Aura" then return true end end
+            return false
+        end
+        -- What the game itself offers for quitting / going to the lobby (logged for reference).
+        step("reload: probe", function()
+            for _, cname in ipairs({ "CrabPC", "CrabGI", "CrabGM", "CrabGS" }) do
+                local obj = FindFirstOf(cname)
+                local names = {}
+                pcall(function()
+                    local cls = obj:GetClass()
+                    while cls and cls:IsValid() do
+                        cls:ForEachFunction(function(fn)
+                            local n = fn:GetFName():ToString()
+                            local l = n:lower()
+                            if l:find("lobby") or l:find("quit") or l:find("travel") or l:find("restart")
+                                or l:find("leave") or l:find("return") then names[#names + 1] = n end
+                        end)
+                        cls = cls:GetSuperStruct()
+                    end
+                end)
+                st.log("reload probe: " .. cname .. ": " .. table.concat(names, ", "))
+            end
+            return 0
+        end)
+        local function quitToLobby()
+            local statics = StaticFindObject("/Script/Engine.Default__GameplayStatics")
+            st.log("reload: opening " .. st.data.lobbyMap)
+            statics:OpenLevel(st:pawn(), FName(st.data.lobbyMap), true, "")
+        end
+        local function waitLobby(state)
+            if state.islandType ~= "Lobby" or not state.mapLoad or state.mapLoad <= st.data.load then return false end
+            st.data.load = state.mapLoad
+            return true
+        end
+        step("reload: switch on Aura Rizzler", function(state)
+            local statics = StaticFindObject("/Script/Engine.Default__GameplayStatics")
+            st.data.lobbyMap = statics:GetCurrentLevelName(st:pawn(), true):ToString()
+            st:check(st.session:setOn("no_attacks", true) and hasAura(), "Aura Rizzler gives Damage Aura in the lobby",
+                "map " .. st.data.lobbyMap)
+            if not state.mapLoad then return { again = 1 } end
+            st.data.load = state.mapLoad
+            quitToLobby()
+            return 3
+        end)
+        step("reload: lobby again", function(state)
+            if not waitLobby(state) then return { again = 1 } end
+            return 2
+        end, 90)
+        step("reload: checks after the lobby reload", function()
+            st:check(st.session:isOn("no_attacks"), "Aura Rizzler is still switched on", "")
+            st:check(hasAura(), "Damage Aura is given again after quitting to the lobby", "")
+            st:check(st.session.services.damage:isBlocked("weapon"), "its lobby effect is on again", "")
+            for _, p in ipairs(st:portals()) do
+                if p:GetFName():ToString():find("NewRun", 1, true) then st:pawn():ServerInteract(p) end
+            end
+            return 2
+        end)
+        step("reload: island 1", function(state)
+            if not (state.island == 1 and state.matchState == "StartedIsland") then return { again = 1 } end
+            st:check(hasAura(), "Damage Aura carried into the run", "")
+            quitToLobby()
+            return 3
+        end, 90)
+        step("reload: back in the lobby from the run", function(state)
+            if not waitLobby(state) then return { again = 1 } end
+            return 2
+        end, 90)
+        step("reload: checks after quitting the run", function()
+            st:check(st.session:phase() == "lobby" and st.session:isOn("no_attacks"), "Aura Rizzler is still switched on", "")
+            st:check(hasAura(), "Damage Aura is given again after quitting the run", "")
+            st:check(st.session.services.damage:isBlocked("weapon"), "its lobby effect is on again", "")
+            st.session:setOn("no_attacks", false)
+            st:check(not hasAura(), "switching it off takes the Damage Aura back", "")
+            return { gotoEnd = true }
+        end)
+    end
+
     -- Timer probe (debug_selftest_timer.txt): which game value is the run timer? Logs the candidates
     -- each second through island 1, its clear, and a few seconds after.
     if st.timerProbe then

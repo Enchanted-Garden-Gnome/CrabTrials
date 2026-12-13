@@ -30,6 +30,7 @@ local function newServices()
             kill = function() end, stopKill = function() end,
         },
         meter = { show = function() env.meterShown = true end, hide = function() env.meterShown = false end },
+        randomizer = { trigger = function() return true end },
         rng = function() return 1 end,
         lobby = { modifiers = function() return {} end },
     }

@@ -26,7 +26,11 @@ local KINDS = {
 local Gift = {}
 Gift.__index = Gift
 
-local function andList(names) return table.concat(names, " and ") end
+-- "A", "A and B", "A, B and C"
+local function andList(names)
+    if #names <= 1 then return names[1] or "" end
+    return table.concat(names, ", ", 1, #names - 1) .. " and " .. names[#names]
+end
 
 function gift.new(opts)
     local kind = KINDS[opts.kind]
@@ -63,13 +67,21 @@ end
 
 -- For onSwitch. On: give everything missing, or nothing (no room, or the game refused one). Off:
 -- take back what it gave. Returns false to keep the switch off.
+-- On again while already on (a freshly loaded lobby map, core/session.lua): what it gave earlier and
+-- you still hold stays its own (switching off takes it back); what went missing is given again.
 function Gift:switch(ctx, on)
     if not on then
         takeBack(self, ctx)
         return true
     end
-    self.given = {}
     local loadout, name = ctx.services.loadout, ctx.challenge.name
+    local held = {}
+    for _, x in ipairs(loadout[self.kind.list](loadout) or {}) do held[x.name] = true end
+    local stillGiven = {}
+    for item in pairs(self.given) do
+        if held[item] then stillGiven[item] = true end
+    end
+    self.given = stillGiven
     local missing = self:missing(loadout)
     if #missing == 0 then return true end
     if loadout[self.kind.free](loadout) < #missing then

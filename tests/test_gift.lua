@@ -61,6 +61,25 @@ t.test("gift: already owned - nothing given, nothing said, switching off keeps i
     t.eq(names(e.inv.perks), { "P1" })
 end)
 
+t.test("gift: switching on again (new lobby map) keeps track of what it gave and still holds", function()
+    local g = gift.new { kind = "perk", names = { "P1" } }
+    local e = env()
+    g:switch(e.ctx, true)
+    t.eq(g:switch(e.ctx, true), true, "already held: nothing to give")
+    g:switch(e.ctx, false)
+    t.eq(e.inv.perks, {}, "still taken back when switched off")
+end)
+
+t.test("gift: switching on again after the items were lost gives them again", function()
+    local g = gift.new { kind = "perk", names = { "P1" } }
+    local e = env()
+    g:switch(e.ctx, true)
+    e.inv.perks = {}   -- the lobby reloaded and the game cleared the inventory
+    t.eq(g:switch(e.ctx, true), true)
+    t.eq(names(e.inv.perks), { "P1" })
+    t.eq(e.notes, { "Chal: you got P1", "Chal: you got P1" })
+end)
+
 t.test("gift: after forget, switching off keeps them", function()
     local g = gift.new { kind = "relic", names = { "A" } }
     local e = env()

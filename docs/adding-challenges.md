@@ -97,6 +97,11 @@ is skipped. The reason goes to `ue4ss/UE4SS.log`; search for `CrabTrials`.
 - **In the lobby:** `onSwitch` runs when the switch is flipped. With `lobby = true`, `activate`
   also runs when it's switched on (`ctx.run.lobby == true`) and `deactivate` when it's switched
   off, or when the run starts.
+- **Each time a lobby map loads** (back from a run, or "Quit to lobby" while already in the lobby):
+  the game has reset your items, so every switched-on challenge starts over. Its lobby `deactivate`
+  runs, then `onSwitch(ctx, true)` again, then its lobby `activate`. `onSwitch` must therefore cope
+  with being switched on again while already on (`core/gift.lua` does: it gives back only what's
+  missing). If it returns `false` or errors, the challenge is switched off and chat says so.
 - **During a run:**
   - `whole_run` challenges activate once, at the start.
   - `active_islands` challenges activate each time a fight starts and deactivate when it ends.
@@ -221,8 +226,9 @@ mod's own auto-loot. Button-Masher uses it.
 
 ```lua
 world:block(owner, action, message)   -- action: "drop", "slots" (buy slots) or "salvage"
-world:want(owner, wish)               -- wish: "rocks" (unbreakable health rocks) or
-                                      -- "autoloot" (auto-loot after each cleared non-shop island)
+world:want(owner, wish)               -- wish: "rocks" (unbreakable health rocks),
+                                      -- "autoloot" (auto-loot after each cleared non-shop island) or
+                                      -- "emptychests" (see below)
 ```
 
 Both are undone by `world:remove(owner)`.
@@ -324,7 +330,16 @@ See Teflon for all three together.
 
 ### 4.7 Other
 
-`services.rng` is `math.random`, swappable in tests.
+- `services.rng` is `math.random`, swappable in tests.
+- `services.randomizer:trigger()` uses the game's own Randomizer totem for the player
+  (game/randomizer.lua): it rerolls every mod, perk and relic; the weapon, ability and melee stay.
+  It returns `false` when the game isn't ready (no player yet), so call it from a watcher and try
+  again on the next poll. See Randomizer.
+
+**The game won't open the portals until every reward chest has been opened** (measured; taking
+the items isn't needed). So a challenge that locks chests must also `world:want(id, "emptychests")`:
+once a non-shop island is cleared, the mod opens the reward chests itself and switches their
+items off, so nobody gets anything from them. See Looter Shooter.
 
 ---
 
