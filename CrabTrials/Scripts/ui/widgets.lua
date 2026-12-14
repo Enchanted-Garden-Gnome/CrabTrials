@@ -159,10 +159,16 @@ function W.icon(tree, size)
     return { box = W.sized(tree, size, size, image), image = image }
 end
 
--- tint: FLinearColor multiplied over the texture (dim / silhouette); nil = full color
-function W.setIcon(icon, texture, tint)
+-- image: a Texture2D or a Material (e.g. the game's rainbow Prismatic medal).
+-- tint: FLinearColor multiplied over it (dim / silhouette); nil = full color
+function W.setIcon(icon, image, tint)
+    local texture = image
     if texture and texture:IsValid() then
-        icon.image:SetBrushFromTexture(texture, false)
+        if texture:GetClass():GetFName():ToString():find("Material") then
+            icon.image:SetBrushFromMaterial(texture)
+        else
+            icon.image:SetBrushFromTexture(texture, false)
+        end
         icon.image:SetColorAndOpacity(tint or { R = 1, G = 1, B = 1, A = 1 })
         icon.image:SetVisibility(W.Visibility.HitTestInvisible)
     else

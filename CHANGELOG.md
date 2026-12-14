@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0 (2026-12-14)
+
+- **The Records tab is back** in the menu: a tile per challenge with its best medal and how many
+  of your runs with it you won. Click a tile to jump to that challenge.
+- **New sort: Completed** puts the challenges you've beaten first. The Sort button now cycles
+  Difficulty, A-Z and Completed, on both tabs.
+- Left/Right switch tabs again; Page Up/Page Down (or the arrows under the list) turn the page.
+- **Fix:** the Prismatic medal in the menu and popups is the game's colourful one (the medal next to
+  your name), not the pale plain icon.
+
 ## 1.2.2 (2026-12-14)
 
 - **Fix: Death Wish** hid the bonus Legendary chest but left its items lying on the ground, free to

@@ -3,28 +3,34 @@ local registry = require("core.registry")
 
 local viewmodel = {}
 
-viewmodel.ROWS = 16   -- challenge rows per page (fills the list down to the pager)
+viewmodel.ROWS = 15   -- challenge rows per page (fills the list down to the pager)
+viewmodel.TILES = 16  -- record tiles per page (4 columns)
 
 function viewmodel.new()
-    return { selected = 1, listPage = 1, sort = "stars" }
+    return { tab = "challenges", selected = 1, listPage = 1, tilePage = 1, sort = "stars" }
 end
 
--- Sort orders: by difficulty (stars, easiest first, ties A-Z) - the default - or A-Z (ties by stars).
-viewmodel.SORTS = { "stars", "name" }
-local SORT_TEXT = { stars = "Sort: Difficulty", name = "Sort: A-Z" }
+-- Sort orders: by difficulty (stars, easiest first, ties A-Z) - the default -, A-Z (ties by stars),
+-- or completed first (beaten challenges, then the rest, each part by difficulty).
+viewmodel.SORTS = { "stars", "name", "completed" }
+local SORT_TEXT = { stars = "Sort: Difficulty", name = "Sort: A-Z", completed = "Sort: Completed" }
 
 local function starsOf(c) return tonumber(c.stars) or 0 end
 local function nameOf(c) return (c.name or ""):lower() end
 
 -- The challenges in the menu's current order (a new list; the original is left alone).
-function viewmodel.ordered(ui, challenges)
+-- records (core/records.lua) is only needed for the completed sort; without it nothing counts as beaten.
+function viewmodel.ordered(ui, challenges, records)
     local list = {}
-    for i, c in ipairs(challenges) do list[i] = { c = c, i = i } end
+    for i, c in ipairs(challenges) do
+        list[i] = { c = c, i = i, beaten = records ~= nil and records:best(c.id) ~= nil }
+    end
     local sort = ui.sort or "stars"
     do
         table.sort(list, function(a, b)
             local sa, sb, na, nb = starsOf(a.c), starsOf(b.c), nameOf(a.c), nameOf(b.c)
-            if sort == "stars" then
+            if sort == "completed" and a.beaten ~= b.beaten then return a.beaten end
+            if sort ~= "name" then
                 if sa ~= sb then return sa < sb end
                 if na ~= nb then return na < nb end
             else
@@ -39,18 +45,18 @@ function viewmodel.ordered(ui, challenges)
     return out
 end
 
-function viewmodel.selectedId(ui, challenges)
-    local c = viewmodel.ordered(ui, challenges)[ui.selected]
+function viewmodel.selectedId(ui, challenges, records)
+    local c = viewmodel.ordered(ui, challenges, records)[ui.selected]
     return c and c.id
 end
 
--- Next sort order; the selection stays on the same challenge.
-function viewmodel.cycleSort(ui, challenges)
-    local id = viewmodel.selectedId(ui, challenges)
+-- Next sort order; the selection stays on the same challenge and the tab stays open.
+function viewmodel.cycleSort(ui, challenges, records)
+    local id = viewmodel.selectedId(ui, challenges, records)
     local idx = 1
     for i, s in ipairs(viewmodel.SORTS) do if s == (ui.sort or "stars") then idx = i end end
     ui.sort = viewmodel.SORTS[idx % #viewmodel.SORTS + 1]
-    if id then viewmodel.selectId(ui, challenges, id) end
+    if id then viewmodel.selectId(ui, challenges, id, records) end
 end
 
 local function pageCount(count, per)
@@ -68,12 +74,21 @@ function viewmodel.select(ui, delta, count)
     ui.listPage = math.floor((ui.selected - 1) / viewmodel.ROWS) + 1
 end
 
-function viewmodel.page(ui, delta, count)
-    viewmodel.select(ui, delta * viewmodel.ROWS, count)
+function viewmodel.setTab(ui, tab)
+    ui.tab = tab
 end
 
-function viewmodel.selectId(ui, challenges, id)
-    challenges = viewmodel.ordered(ui, challenges)
+-- A page forward / back: the list's on the Challenges tab, the tiles' on the Records tab.
+function viewmodel.page(ui, delta, count)
+    if ui.tab == "records" then
+        ui.tilePage = clamp((ui.tilePage or 1) + delta, 1, pageCount(count, viewmodel.TILES))
+    else
+        viewmodel.select(ui, delta * viewmodel.ROWS, count)
+    end
+end
+
+function viewmodel.selectId(ui, challenges, id, records)
+    challenges = viewmodel.ordered(ui, challenges, records)
     for i, c in ipairs(challenges) do
         if c.id == id then
             ui.selected = 1
@@ -112,13 +127,33 @@ local function chartOf(records, config, id)
     return chart
 end
 
+-- "Won 1 of 5 runs" / "Not tried yet" (records tile). Counts every difficulty once: a full-flex
+-- run is also counted under its difficulty, so the full-flex medal's own stats are left out.
+local function tileStats(records, config, id)
+    local tries, wins = 0, 0
+    for _, rank in ipairs(config.Ranks) do
+        local st = records:stats(id, rank)
+        tries, wins = tries + st.attempts, wins + st.wins
+    end
+    if tries == 0 then return "Not tried yet" end
+    return string.format("Won %d of %d run%s", wins, tries, tries == 1 and "" or "s")
+end
+
+-- A records tile was clicked: show that challenge on the Challenges tab.
+function viewmodel.openTile(ui, challenges, records, id)
+    viewmodel.selectId(ui, challenges, id, records)
+    ui.tab = "challenges"
+end
+
 function viewmodel.build(ui, session, challenges, records, config)
-    challenges = viewmodel.ordered(ui, challenges)
+    challenges = viewmodel.ordered(ui, challenges, records)
     local count = #challenges
+    ui.tab = ui.tab or "challenges"
     ui.selected = clamp(ui.selected, 1, math.max(1, count))
     ui.listPage = math.floor((ui.selected - 1) / viewmodel.ROWS) + 1
+    ui.tilePage = clamp(ui.tilePage or 1, 1, pageCount(count, viewmodel.TILES))
 
-    local vm = { rows = {}, sortText = SORT_TEXT[ui.sort or "stars"] }
+    local vm = { tab = ui.tab, rows = {}, tiles = {}, sortText = SORT_TEXT[ui.sort or "stars"] }
 
     -- Start requirements of switched-on challenges that aren't met yet (empty during a run).
     local needs = {}
@@ -152,6 +187,14 @@ function viewmodel.build(ui, session, challenges, records, config)
         if #others > 0 then vm.detail.incompatibleText = "Can't be combined with " .. table.concat(others, ", ") end
     end
 
+    local tileFirst = (ui.tilePage - 1) * viewmodel.TILES + 1
+    for i = tileFirst, math.min(count, tileFirst + viewmodel.TILES - 1) do
+        local tc = challenges[i]
+        vm.tiles[#vm.tiles + 1] = { id = tc.id, name = tc.name, stars = tc.stars, bestRank = records:best(tc.id),
+            statsText = tileStats(records, config, tc.id) }
+    end
+    vm.tilePageText = string.format("Page %d / %d", ui.tilePage, pageCount(count, viewmodel.TILES))
+
     local ids = {}
     for i, ch in ipairs(challenges) do ids[i] = ch.id end
     vm.activeText = string.format("%d active", #session:onIds())
@@ -167,7 +210,7 @@ function viewmodel.build(ui, session, challenges, records, config)
         vm.lockedText = (info and info.restored) and "Locked during run - continued run's challenges"
             or "Locked during run"
     end
-    vm.hint = string.format("%s close  |  Click switch or Space to toggle  |  Up/Down select  |  Left/Right page",
+    vm.hint = string.format("%s close  |  Click switch or Space to toggle  |  Up/Down select  |  Left/Right tab  |  PgUp/PgDn page",
         (config and config.Hotkey) or "F5")
     return vm
 end

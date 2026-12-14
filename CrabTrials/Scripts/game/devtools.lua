@@ -8,7 +8,9 @@
       debug_selftest.txt (+ debug_selftest_<mode>.txt)  in-game self-test, see game/selftest.lua
       debug_damage_log.txt   log every hit and damaging actor (game/damagelog.lua)
       debug_open_menu.txt    open the menu in the lobby; with debug_menu_sort.txt the sort is cycled
-                             once, and debug_switch_on.txt (one id per line) switches challenges on first
+                             once (debug_menu_completed.txt: the Completed sort), debug_menu_records.txt
+                             opens the Records tab, and debug_switch_on.txt (one id per line) switches
+                             challenges on first
       debug_toast.txt        show a completion popup
       debug_bar.txt          show the damage bar
       debug_kill.txt         kill the player in the lobby
@@ -22,7 +24,7 @@ Dev.__index = Dev
 
 local SELFTEST_MODES = { "rocks", "controls", "autoloot", "alcraft", "alcraft2", "alexp", "almax", "alfaulty",
     "altakeover", "albig", "short", "dmgkeys", "sidefx", "prompt", "lobbycontrols", "hoard", "assets", "timer", "modfx", "random", "looter",
-    "reload", "tags", "deathwish", "dwshot", "dwgauntlet", "dwoff" }
+    "reload", "tags", "medals", "deathwish", "dwshot", "dwgauntlet", "dwoff" }
 
 -- deps: { modDir, log, gamestate, session, challenges, menu, config, worldGame, worldRules, itemRules,
 --         itemGate, loadout, blocklist, player, damageMeter, popups, popupItem, startBlockedMessage }
@@ -83,6 +85,7 @@ function Dev:armSelftest()
         looterTest = flag.looter,
         reloadTest = flag.reload,
         tagsProbe = flag.tags,
+        medalsProbe = flag.medals,
         deathWishTest = flag.deathwish or flag.dwshot or flag.dwgauntlet,
         dwGauntlet = flag.dwgauntlet,
         dwOff = flag.dwoff,
@@ -116,12 +119,14 @@ function Dev:tick(state, mapChanging, setStep)
         self.openPending = false
         setStep("debug open")
         local viewmodel = require("core.viewmodel")
-        if self.flagFile("debug_menu_sort.txt") then viewmodel.cycleSort(d.menu.ui, d.challenges) end
+        if self.flagFile("debug_menu_sort.txt") then viewmodel.cycleSort(d.menu.ui, d.challenges, d.menu.records) end
+        if self.flagFile("debug_menu_completed.txt") then d.menu.ui.sort = "completed" end
+        if self.flagFile("debug_menu_records.txt") then viewmodel.setTab(d.menu.ui, "records") end
         local f = io.open(d.modDir .. "debug_switch_on.txt", "rb")
         if f then
             for id in f:read("a"):gmatch("[%w_]+") do
                 d.session:setOn(id, true)
-                viewmodel.selectId(d.menu.ui, d.challenges, id)
+                viewmodel.selectId(d.menu.ui, d.challenges, id, d.menu.records)
             end
             f:close()
         end

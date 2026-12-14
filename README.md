@@ -52,12 +52,16 @@ your records.
 ## How to play
 
 1. **In the lobby, press F5** to open the menu.
-   - **The list:** click a switch or press Space to turn a challenge on. Up/Down picks one,
-     Left/Right turns the page. Challenges you've won at least once have a **green** name.
+   - **Two tabs:** Challenges and Records. Click a tab or press Left/Right.
+   - **The list** (Challenges tab): click a switch or press Space to turn a challenge on. Up/Down
+     picks one, Page Up/Page Down or the arrows under the list turn the page. Challenges you've won
+     at least once have a **green** name.
    - **The details** on the right: what the challenge does, its goal, and a chart with a row per
      difficulty (see below).
-   - **Sort button:** the list is sorted by difficulty (stars, easiest first); the button switches
-     to A-Z and back.
+   - **The Records tab:** a tile per challenge with the best medal you've won with it and how many
+     of your runs with it you won. Click a tile to open that challenge on the Challenges tab.
+   - **Sort button:** by difficulty (stars, easiest first), A-Z, or completed (the challenges
+     you've beaten first). It sorts both tabs.
    - The footer shows how many challenges are on and how many you've beaten.
 2. **Start a new run.** Your challenges lock in when the run starts and can't be changed until
    you're back in the lobby.

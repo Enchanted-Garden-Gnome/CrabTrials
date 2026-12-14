@@ -167,21 +167,32 @@ local medalCache = {}
 -- The game's icon file for the full flex medal has its own name (the purple medal).
 local MEDAL_ICON_FILE = { FullFlex = "Opal" }
 
+-- The game draws the Prismatic medal through its rainbow UI material (the one next to the player's
+-- name), not the plain texture, which is much paler.
+local MEDAL_MATERIAL = { Prismatic = "/Game/UI/Material/M_UI_Prismatic.M_UI_Prismatic" }
+
+local function findOrLoad(path)
+    local obj = StaticFindObject(path)
+    if not (obj and obj:IsValid()) then
+        local ok, loaded = pcall(LoadAsset, path)
+        obj = ok and loaded or nil
+    end
+    if obj and obj:IsValid() then return obj end
+    return nil
+end
+
+-- The medal icon for a rank: a Texture2D, or for Prismatic a Material (ui/widgets.lua W.setIcon
+-- takes either). nil if the game has none.
 function gamestate.medal(rank)
     local cached = medalCache[rank]
     if cached and cached:IsValid() then return cached end
-    local file = MEDAL_ICON_FILE[rank] or rank
-    local path = string.format("/Game/UI/Icon/Medal/T_Icon_Medal_%s.T_Icon_Medal_%s", file, file)
-    local texture = StaticFindObject(path)
-    if not (texture and texture:IsValid()) then
-        local ok, loaded = pcall(LoadAsset, path)
-        texture = ok and loaded or nil
+    local icon = MEDAL_MATERIAL[rank] and findOrLoad(MEDAL_MATERIAL[rank])
+    if not icon then
+        local file = MEDAL_ICON_FILE[rank] or rank
+        icon = findOrLoad(string.format("/Game/UI/Icon/Medal/T_Icon_Medal_%s.T_Icon_Medal_%s", file, file))
     end
-    if texture and texture:IsValid() then
-        medalCache[rank] = texture
-        return texture
-    end
-    return nil
+    medalCache[rank] = icon
+    return icon
 end
 
 return gamestate

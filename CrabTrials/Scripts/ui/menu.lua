@@ -1,6 +1,9 @@
 --[[
-    The Crab Trials menu: the challenge list (switches) and the selected challenge's details,
-    with a chart of its medals and stats per difficulty. Draws core/viewmodel.lua output.
+    The Crab Trials menu, two tabs:
+      Challenges - the challenge list (switches) and the selected challenge's details, with a chart
+                   of its medals and stats per difficulty;
+      Records    - a grid of challenge tiles with the best medal won and the runs played.
+    Draws core/viewmodel.lua output.
 --]]
 local W = require("ui.widgets")
 local viewmodel = require("core.viewmodel")
@@ -16,6 +19,10 @@ local LAYOUT = {
     chartMedal = 20,
     chartRankWidth = 114,
     chartRowHeight = 25,
+    tileMedal = 40,
+    tileWidth = 222,
+    tileHeight = 132,
+    columns = 4,
 }
 
 -- Chart columns (core/viewmodel.lua chart row fields)
@@ -27,6 +34,7 @@ local CHART_COLUMNS = {
 }
 
 local DIM_MEDAL = { R = 1, G = 1, B = 1, A = 0.18 }
+local EMPTY_MEDAL = { R = 0.15, G = 0.17, B = 0.22, A = 0.6 }
 
 local Menu = {}
 Menu.__index = Menu
@@ -57,7 +65,7 @@ function Menu:build()
     local canvas = W.new("CanvasPanel", tree, "Canvas")
     tree.RootWidget = canvas
 
-    local b = { root = root, clickables = {}, rows = {}, chart = {} }
+    local b = { root = root, clickables = {}, rows = {}, chart = {}, tiles = {}, tabs = {} }
     local function clickable(widget, action) b.clickables[#b.clickables + 1] = { widget = widget, action = action } end
 
     local panel = W.box(tree, C.panel, margin(22, 18))
@@ -82,18 +90,40 @@ function Menu:build()
     -- Header
     local header = W.new("HorizontalBox", tree, "Header")
     W.addH(header, W.label(tree, 26, T.accent, "CRAB TRIALS").frame, W.SIZE_FILL)
-    -- sort: Difficulty <-> A-Z
-    local sortButton = W.button(tree, "Sort: List", 13, C.button, margin(12, 5))
+    -- sort: Difficulty -> A-Z -> Completed (both tabs)
+    local sortButton = W.button(tree, "Sort: Difficulty", 13, C.button, margin(12, 5))
     W.addH(header, sortButton.frame, W.SIZE_AUTO, margin(0, 0, 8, 0))
-    clickable(sortButton.frame, function() viewmodel.cycleSort(self.ui, self.challenges) end)
+    clickable(sortButton.frame, function() viewmodel.cycleSort(self.ui, self.challenges, self.records) end)
     b.sortButton = sortButton
     local close = W.button(tree, "Close  (" .. self.config.Hotkey .. ")", 13, C.button, margin(12, 5))
     W.addH(header, close.frame)
     clickable(close.frame, function() self:setOpen(false) end)
     W.addV(main, header, margin(0, 0, 0, 12))
 
-    -- Body: the challenge list and details
-    W.addV(main, self:buildChallengesPage(tree, clickable, b)):SetSize(W.SIZE_FILL)
+    -- Tabs: label box with a thin accent bar under the active one
+    local tabRow = W.new("HorizontalBox", tree, "Tabs")
+    for i, spec in ipairs({ { "challenges", "Challenges" }, { "records", "Records" } }) do
+        local col = W.new("VerticalBox", tree, "TabCol")
+        local button = W.button(tree, spec[2], 15, C.tab, margin(22, 7))
+        W.addV(col, button.frame, nil, W.HAlign.Fill)
+        local bar = W.box(tree, C.clear)
+        W.addV(col, W.sized(tree, nil, 2, bar), nil, W.HAlign.Fill)
+        W.addH(tabRow, col, W.SIZE_AUTO, margin(0, 0, i == 1 and 6 or 0, 0), W.VAlign.Fill)
+        b.tabs[i] = { id = spec[1], frame = button.frame, bar = bar }
+        clickable(button.frame, function() viewmodel.setTab(self.ui, spec[1]) end)
+    end
+    W.addV(main, tabRow, margin(0, 0, 0, 12))
+
+    -- Body: both tab pages, only one visible
+    local body = W.new("Overlay", tree, "Body")
+    b.challengesPage = self:buildChallengesPage(tree, clickable, b)
+    b.recordsPage = self:buildRecordsPage(tree, clickable, b)
+    for _, pageWidget in ipairs({ b.challengesPage, b.recordsPage }) do
+        local overlaySlot = body:AddChildToOverlay(pageWidget)
+        overlaySlot:SetHorizontalAlignment(W.HAlign.Fill)
+        overlaySlot:SetVerticalAlignment(W.VAlign.Fill)
+    end
+    W.addV(main, body):SetSize(W.SIZE_FILL)
 
     -- Footer
     local footer = W.new("HorizontalBox", tree, "Footer")
@@ -218,6 +248,52 @@ function Menu:buildChart(tree, b)
     return chart
 end
 
+-- The Records tab: 4 x 4 tiles (best medal, name, runs) and a pager. A click on a tile opens that
+-- challenge on the Challenges tab.
+function Menu:buildRecordsPage(tree, clickable, b)
+    local page = W.new("VerticalBox", tree, "RecordsPage")
+    local grid = W.new("VerticalBox", tree, "Grid")
+    local per = LAYOUT.columns
+    for r = 1, viewmodel.TILES // per do
+        local line = W.new("HorizontalBox", tree, "TileLine")
+        for c = 1, per do
+            local i = (r - 1) * per + c
+            local tileBox = W.new("VerticalBox", tree, "Tile")
+            local medal = W.icon(tree, LAYOUT.tileMedal)
+            W.addV(tileBox, medal.box, margin(0, 0, 0, 6), W.HAlign.Center)
+            local name = W.label(tree, 13)
+            name.text:SetJustification(W.JUSTIFY_CENTER)
+            name.text:SetAutoWrapText(true)
+            W.addV(tileBox, name.frame, margin(0, 0, 0, 4), W.HAlign.Fill)
+            local stats = W.label(tree, 11, T.dim)
+            W.addV(tileBox, stats.frame, nil, W.HAlign.Center)
+            local frame = W.box(tree, C.tile, margin(8, 8), tileBox)
+            frame:SetClipping(W.CLIP_TO_BOUNDS)
+            frame:SetVisibility(W.Visibility.Visible)
+            W.addH(line, W.sized(tree, LAYOUT.tileWidth, LAYOUT.tileHeight, frame), W.SIZE_AUTO,
+                margin(0, 0, c < per and 10 or 0, 0))
+            b.tiles[i] = { frame = frame, medal = medal, name = name, stats = stats }
+            clickable(frame, function() self:clickTile(i) end)
+        end
+        W.addV(grid, line, margin(0, 0, 0, 10))
+    end
+    W.addV(page, grid)
+    local filler = W.new("Spacer", tree, "GridFiller")
+    W.addV(page, filler):SetSize(W.SIZE_FILL)
+    local pager = W.new("HorizontalBox", tree, "TilePager")
+    local prev = W.button(tree, "<", 13, C.button, margin(12, 4))
+    W.addH(pager, prev.frame)
+    clickable(prev.frame, function() self:page(-1) end)
+    b.tilePage = W.label(tree, 13, T.dim)
+    b.tilePage.text:SetJustification(W.JUSTIFY_CENTER)
+    W.addH(pager, b.tilePage.frame, W.SIZE_FILL)
+    local nextB = W.button(tree, ">", 13, C.button, margin(12, 4))
+    W.addH(pager, nextB.frame)
+    clickable(nextB.frame, function() self:page(1) end)
+    W.addV(page, pager, nil, W.HAlign.Fill)
+    return page
+end
+
 ------------------------------------------------------------------------
 -- Drawing
 ------------------------------------------------------------------------
@@ -227,6 +303,14 @@ function Menu:refresh()
     if not (b and b.root:IsValid()) then return end
     local vm = viewmodel.build(self.ui, self.session, self.challenges, self.records, self.config)
     self.vm = vm
+
+    for _, tab in ipairs(b.tabs) do
+        local active = tab.id == vm.tab
+        tab.frame:SetBrushColor(active and C.tabActive or C.tab)
+        tab.bar:SetBrushColor(active and C.accent or C.clear)
+    end
+    W.show(b.challengesPage, vm.tab == "challenges")
+    W.show(b.recordsPage, vm.tab == "records")
 
     for i, row in ipairs(b.rows) do
         local r = vm.rows[i]
@@ -275,6 +359,24 @@ function Menu:refresh()
             for _, label in pairs(row.cells) do W.setText(label, "") end
         end
     end
+
+    for i, tile in ipairs(b.tiles) do
+        local tv = vm.tiles[i]
+        if tv then
+            tile.frame:SetVisibility(W.Visibility.Visible)
+            W.setText(tile.name, tv.name)
+            W.setColor(tile.name, tv.bestRank and T.green or T.dim)
+            W.setText(tile.stats, tv.statsText)
+            if tv.bestRank then
+                W.setIcon(tile.medal, self.gamestate.medal(tv.bestRank))
+            else
+                W.setIcon(tile.medal, self.gamestate.medal(self.config.Ranks[1]), EMPTY_MEDAL)
+            end
+        else
+            tile.frame:SetVisibility(W.Visibility.Hidden)
+        end
+    end
+    W.setText(b.tilePage, vm.tilePageText)
 
     W.setText(b.footerLeft, vm.footerText)
     W.setText(b.lockedLabel, vm.lockedText or "")
@@ -330,7 +432,7 @@ end
 function Menu:toggle() self:setOpen(not self:isOpen()) end
 
 function Menu:toggleSelected()
-    local c = viewmodel.ordered(self.ui, self.challenges)[self.ui.selected]
+    local c = viewmodel.ordered(self.ui, self.challenges, self.records)[self.ui.selected]
     if c then self.session:setOn(c.id, not self.session:isOn(c.id)) end
 end
 
@@ -341,14 +443,19 @@ end
 
 function Menu:clickRow(i)
     local id = self:rowId(i)
-    if id then viewmodel.selectId(self.ui, self.challenges, id) end
+    if id then viewmodel.selectId(self.ui, self.challenges, id, self.records) end
 end
 
 function Menu:clickSwitch(i)
     local id = self:rowId(i)
     if not id then return end
-    viewmodel.selectId(self.ui, self.challenges, id)
+    viewmodel.selectId(self.ui, self.challenges, id, self.records)
     self.session:setOn(id, not self.session:isOn(id))
+end
+
+function Menu:clickTile(i)
+    local tv = self.vm and self.vm.tiles[i]
+    if tv then viewmodel.openTile(self.ui, self.challenges, self.records, tv.id) end
 end
 
 function Menu:page(delta) viewmodel.page(self.ui, delta, #self.challenges) end
@@ -371,9 +478,10 @@ function Menu:key(name)
     local n = #self.challenges
     if name == "Up" then viewmodel.select(self.ui, -1, n)
     elseif name == "Down" then viewmodel.select(self.ui, 1, n)
-    elseif name == "Left" then self:page(-1)
-    elseif name == "Right" then self:page(1)
-    elseif name == "Space" or name == "Enter" then self:toggleSelected()
+    elseif name == "Left" then viewmodel.setTab(self.ui, "challenges")
+    elseif name == "Right" then viewmodel.setTab(self.ui, "records")
+    elseif name == "Space" or name == "Enter" then
+        if self.ui.tab ~= "records" then self:toggleSelected() end
     elseif name == "PageUp" then self:page(-1)
     elseif name == "PageDown" then self:page(1)
     end

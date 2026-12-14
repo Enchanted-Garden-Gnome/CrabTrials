@@ -940,6 +940,70 @@ function Selftest:buildSteps()
         end, 60)
     end
 
+    -- Medal icon probe (debug_selftest_medals.txt): lists loaded textures, materials and widget
+    -- classes whose names look like medal / difficulty art.
+    if st.medalsProbe then
+        step("medals: dump", function()
+            local n = 0
+            for _, cls in ipairs({ "Texture2D", "MaterialInstanceConstant", "Material", "WidgetBlueprintGeneratedClass",
+                "PaperSprite", "SlateBrushAsset" }) do
+                for _, o in ipairs(FindAllOf(cls) or {}) do
+                    pcall(function()
+                        local name = o:GetFullName()
+                        if name:find("Medal") or name:find("Prismatic") or name:find("Difficulty") or name:find("Rank") then
+                            st.log("medals probe: " .. name)
+                            n = n + 1
+                        end
+                    end)
+                end
+            end
+            st.log("medals probe: " .. n .. " objects")
+            -- images on screen whose brush is medal art or a material: what they draw and how
+            local function full(o) local ok, v = pcall(function() return o:GetFullName() end) return ok and v or tostring(o) end
+            for _, img in ipairs(FindAllOf("Image") or {}) do
+                pcall(function()
+                    local res = img.Brush.ResourceObject
+                    if not (res and res:IsValid()) then return end
+                    local rn = full(res)
+                    if not (rn:find("Medal") or rn:find("Prismatic") or rn:find("Material")) then return end
+                    local extra = ""
+                    pcall(function() extra = extra .. " parent=" .. full(res.Parent) end)
+                    pcall(function()
+                        for i = 1, #res.TextureParameterValues do
+                            local tp = res.TextureParameterValues[i]
+                            extra = extra .. string.format(" tex[%s]=%s", tp.ParameterInfo.Name:ToString(), full(tp.ParameterValue))
+                        end
+                    end)
+                    pcall(function()
+                        for i = 1, #res.ScalarParameterValues do
+                            local sp = res.ScalarParameterValues[i]
+                            extra = extra .. string.format(" scalar[%s]=%s", sp.ParameterInfo.Name:ToString(), tostring(sp.ParameterValue))
+                        end
+                    end)
+                    st.log(string.format("medals image: %s | brush=%s size=%sx%s%s", full(img), rn,
+                        tostring(img.Brush.ImageSize.X), tostring(img.Brush.ImageSize.Y), extra))
+                end)
+            end
+            -- the material's own parameters
+            pcall(function()
+                local m = StaticFindObject("/Game/UI/Material/M_UI_Prismatic.M_UI_Prismatic")
+                m:GetClass():ForEachProperty(function(prop) end)
+                local names = {}
+                pcall(function()
+                    local ed = m.CachedExpressionData
+                    for _, key in ipairs({ "TextureParameters", "ScalarParameters", "VectorParameters" }) do
+                        pcall(function()
+                            local arr = ed.Parameters[key] or ed[key]
+                            for i = 1, #arr do names[#names + 1] = key .. ":" .. full(arr[i]) end
+                        end)
+                    end
+                end)
+                st.log("medals material: " .. full(m) .. " | " .. table.concat(names, ", "))
+            end)
+            return { gotoEnd = true }
+        end)
+    end
+
     -- Item tags probe (debug_selftest_tags.txt): logs every loaded item's type, tag and loot pool.
     if st.tagsProbe then
         step("tags: dump", function()
