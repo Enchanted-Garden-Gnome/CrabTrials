@@ -146,20 +146,27 @@ function worldrules.totemsFirst(message, except)
 end
 
 -- On a shop island, portals locked while the cheapest shop item or paid totem is affordable.
-function worldrules.spendFirst(message)
+-- The lock message names the cheapest thing: "<label>: you can still afford ...".
+function worldrules.spendFirst(label)
     return function(target, world)
         if target.kind ~= "portal" or world.island ~= "Shop" then return nil end
         local crystals = tonumber(world.crystals()) or 0
-        local cheapest
+        local cheapest, what
         for _, item in ipairs(world.shopItems() or {}) do
             local c = crystalCost(item)
-            if c > 0 and (not cheapest or c < cheapest) then cheapest = c end
+            if c > 0 and (not cheapest or c < cheapest) then
+                cheapest, what = c, item.name or "a shop item"
+            end
         end
         for _, tt in ipairs(world.totems() or {}) do
             local c = tonumber(tt.cost) or 0
-            if c > 0 and not tt.exploded and (not cheapest or c < cheapest) then cheapest = c end
+            if c > 0 and not tt.exploded and (not cheapest or c < cheapest) then
+                cheapest, what = c, "the " .. tostring(tt.totemType or "paid") .. " totem"
+            end
         end
-        if cheapest and crystals >= cheapest then return message end
+        if cheapest and crystals >= cheapest then
+            return string.format("%s: you can still afford %s (%d crystals) - spend it first", label, what, cheapest)
+        end
         return nil
     end
 end

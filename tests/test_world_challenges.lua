@@ -167,6 +167,16 @@ t.test("Button-Masher: no picking up / salvaging / opening chests outside shops;
     t.eq(env.world:wants("autoloot"), true)
 end)
 
+t.test("Death Wish: wants every portal blessed, in the lobby too (island 1), 3 stars", function()
+    local env = setup("death_wish")
+    t.eq(env.world:wants("deathwish"), true)
+    t.eq(byId.death_wish.lobby, true)
+    t.eq(byId.death_wish.scope, "whole_run")
+    t.eq(byId.death_wish.stars, 3)
+    require("core.session").deactivateEffect(byId.death_wish, env.ctx)
+    t.eq(env.world:wants("deathwish"), false)
+end)
+
 t.test("deactivate removes every world rule", function()
     for _, id in ipairs({ "spiritualist", "spendthrift", "specialist", "miser", "fragile", "iridias_pain",
         "iridias_hell", "button_masher", "oh_health", "greedy", "gangster", "chaos", "crab_bender", "lumbering",

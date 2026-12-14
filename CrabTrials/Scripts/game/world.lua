@@ -21,6 +21,7 @@
 local itemrules = require("core.itemrules")
 local prompttext = require("core.prompttext")
 local autoloot = require("core.autoloot")
+local blessing = require("core.blessing")
 
 local World = {}
 World.__index = World
@@ -50,6 +51,8 @@ function world.new(opts)
     self.autoLooting = false -- our own auto-loot is acting (manual-only locks don't apply)
     self.rocks = {}          -- [address] = { actor, original immune types }
     self.rockCheckAt = 0
+    self.blessed = {}        -- [portal address] = { portal, original blessing } (Death Wish)
+    self.blessCheckAt = 0
     self.autoLootAt = nil
     self.trace = false
     return self
@@ -153,7 +156,10 @@ function World:view()
             local out = {}
             for _, p in ipairs(FindAllOf("CrabInteractPickup") or {}) do
                 local c = available(p) and this:pickupCost(p) or 0
-                if c > 0 then out[#out + 1] = { cost = c, currency = this:pickupCurrency(p) } end
+                if c > 0 then
+                    local f = this.items:factsFor(p, island)
+                    out[#out + 1] = { cost = c, currency = this:pickupCurrency(p), name = f and f.name }
+                end
             end
             return out
         end),
@@ -691,9 +697,57 @@ function World:refreshPrompts()
     end
 end
 
+-- Death Wish: every portal that should have it (core/blessing.lua) gets the Death Wish blessing.
+-- Each portal's own blessing is kept, to be put back if the challenge is switched off.
+function World:blessPortals(inLobby)
+    local n = 0
+    for _, p in ipairs(FindAllOf("CrabPortal") or {}) do
+        if valid(p) and blessing.shouldBless(self:portalFacts(p).dest, inLobby) then
+            local current = tonumber(p.PortalInfo.Blessing) or 0
+            if current ~= blessing.DEATH_WISH then
+                local key = p:GetAddress()
+                if not self.blessed[key] then self.blessed[key] = { portal = p, original = current } end
+                p.PortalInfo.Blessing = blessing.DEATH_WISH
+                pcall(function() p:OnRep_PortalInfo() end)
+                n = n + 1
+            end
+        end
+    end
+    if n > 0 then self.log(string.format("Death Wish blessing put on %d portal(s)", n)) end
+end
+
+function World:unblessPortals()
+    for key, b in pairs(self.blessed) do
+        if valid(b.portal) and tonumber(b.portal.PortalInfo.Blessing) == blessing.DEATH_WISH then
+            b.portal.PortalInfo.Blessing = b.original
+            pcall(function() b.portal:OnRep_PortalInfo() end)
+        end
+        self.blessed[key] = nil
+    end
+end
+
+-- Death Wish: bless the portals as they appear (checked twice a second); put them back when off.
+-- Runs in the lobby too (main.lua), for the New Run portal.
+function World:tickBlessing(state, now)
+    if self.worldRules:wants("deathwish") then
+        if now >= self.blessCheckAt then
+            self.blessCheckAt = now + 0.5
+            local ok, err = pcall(self.blessPortals, self, state.islandType == "Lobby")
+            if not ok and not self.blessErrorLogged then
+                self.blessErrorLogged = true
+                self.log("couldn't bless the portals: " .. tostring(err))
+            end
+        end
+    elseif next(self.blessed) then
+        local ok, err = pcall(self.unblessPortals, self)
+        if not ok then self.log("couldn't put the portal blessings back: " .. tostring(err)) self.blessed = {} end
+    end
+end
+
 -- Map change: the old island's rocks, prompts and chests are gone.
 function World:mapChanged()
     self.promptHidden = {}
+    self.blessed = {}
     self.rocks = {}
     self.autoLootAt = nil
     self.autoQueue = {}
@@ -739,6 +793,8 @@ function World:tick(state, now)
         self:releaseRocks()
         self.lastRockCount = 0
     end
+
+    self:tickBlessing(state, now)
 
     -- Looter Shooter: once a (non-shop) island is cleared, its reward chests are emptied for nothing
     -- (the game only opens the portals once every reward chest has been looted).

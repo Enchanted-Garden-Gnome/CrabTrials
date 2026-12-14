@@ -26,7 +26,7 @@ local KNOWN_IDS = { "no_shooting", "no_melee", "no_abilities", "no_attacks", "ni
     "feelin_lucky", "grounded", "backasswards", "rebind_purgatory", "rebind_hell", "rebind_roulette",
     "lady_luck", "gangster", "spin_cycle", "crab_bender", "teflon",
     "spiritualist", "spendthrift", "specialist", "miser", "fragile", "iridias_pain", "iridias_hell",
-    "button_masher", "realist", "dragons_hoard", "looter_shooter", "randomizer" }
+    "button_masher", "realist", "dragons_hoard", "looter_shooter", "randomizer", "death_wish" }
 
 t.test("every challenge file loads cleanly", function()
     local _, list, logs = loadReal()

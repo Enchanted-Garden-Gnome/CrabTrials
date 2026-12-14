@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0 (2026-12-13)
+
+- **New challenge: Death Wish** (★★★). Every island is a Death Wish island, using the game's own
+  blessing: an elite enemy and 10 random challenge modifiers on every island, and a bonus Legendary
+  chest after each one (Gauntlet islands give their own rewards instead). Island 1 too (the New Run
+  portal gets it in the lobby). Shops are left alone.
+- **Spendthrift** now says what you can still afford, and its price, when it keeps a portal
+  locked.
+
 ## 1.1.1 (2026-12-13)
 
 - **Fix: Gangster and Lumbering** missed most Speed items. They went by a hidden game tag that

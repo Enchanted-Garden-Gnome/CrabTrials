@@ -218,7 +218,7 @@ mod's own auto-loot. Button-Masher uses it.
 | `worldrules.portalPriority(msg, prefer)` | While a portal `prefer(p)` likes exists, the others are locked. |
 | `worldrules.holdPortals(msg, need)` | Portals stay locked while an item `need(item)` lies on the island. |
 | `worldrules.totemsFirst(msg, except)` | Portals stay locked while an unused totem exists (`except = { Reroll = true }`). |
-| `worldrules.spendFirst(msg)` | On shops, portals stay locked while you can afford a shop item or paid totem. |
+| `worldrules.spendFirst(label)` | On shops, portals stay locked while you can afford a shop item or paid totem. The message is "`label`: you can still afford ... - spend it first". |
 | `worldrules.lockKinds(msg, kinds, opts)` | Locks whole kinds: `{ totem = true, chest = true, pickup = true }`. Use `opts.exceptIslands = { Shop = true }` to exempt islands. |
 | `worldrules.lockPaid(msg)` | Locks shop items and totems priced in crystals, and chests with any price (key chests too). Health-priced shop items stay allowed. |
 
@@ -227,8 +227,9 @@ mod's own auto-loot. Button-Masher uses it.
 ```lua
 world:block(owner, action, message)   -- action: "drop", "slots" (buy slots) or "salvage"
 world:want(owner, wish)               -- wish: "rocks" (unbreakable health rocks),
-                                      -- "autoloot" (auto-loot after each cleared non-shop island) or
-                                      -- "emptychests" (see below)
+                                      -- "autoloot" (auto-loot after each cleared non-shop island),
+                                      -- "emptychests" (see below) or "deathwish" (every portal but
+                                      -- shops gets the Death Wish blessing; in the lobby only New Run)
 ```
 
 Both are undone by `world:remove(owner)`.

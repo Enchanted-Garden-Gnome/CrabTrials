@@ -7,8 +7,7 @@ return {
     scope = "whole_run",
     stars = 1,
     activate = function(ctx)
-        ctx.services.world:add(ctx.challenge.id, worldrules.spendFirst(
-            ctx.challenge.name .. ": you can still afford something - spend it first"))
+        ctx.services.world:add(ctx.challenge.id, worldrules.spendFirst(ctx.challenge.name))
     end,
     deactivate = function(ctx)
         ctx.services.world:remove(ctx.challenge.id)

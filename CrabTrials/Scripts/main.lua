@@ -298,9 +298,11 @@ local function tick()
     step = "world"
     if session:phase() == "run" and not mapChanging then worldGame:tick(state, os.clock())
     elseif not mapChanging then
-        -- lobby: the New Run portal's prompt shows unmet start requirements
+        -- lobby: the New Run portal's prompt shows unmet start requirements, and Death Wish
+        -- blesses the New Run portal
         local okP, errP = pcall(worldGame.refreshPrompts, worldGame)
         if not okP then log("prompt error: " .. tostring(errP)) end
+        worldGame:tickBlessing(state, os.clock())
     end
     step = "ability areas"
     damageGame:tick()

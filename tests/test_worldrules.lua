@@ -80,14 +80,25 @@ end)
 
 t.test("spend first: on a shop island, portals locked while something is affordable", function()
     local r = worldrules.new()
-    r:add("st", worldrules.spendFirst("Spendthrift: spend your crystals first"))
+    r:add("st", worldrules.spendFirst("Spendthrift"))
     local shop = { { cost = 40 }, { cost = 90 } }
     local totems = { { totemType = "Gamble", cost = 18, exploded = false }, { totemType = "Loot", cost = 0, exploded = false } }
     t.eq(r:check(portal("Arena"), world({ island = "Shop", shop = shop, totems = totems, crystals = 20 })),
-        "Spendthrift: spend your crystals first")       -- the 18-crystal totem is affordable
+        "Spendthrift: you can still afford the Gamble totem (18 crystals) - spend it first")
     t.eq(r:check(portal("Arena"), world({ island = "Shop", shop = shop, totems = {}, crystals = 39 })), nil)
     t.eq(r:check(portal("Arena"), world({ island = "Shop", shop = shop, totems = {}, crystals = 40 })) ~= nil, true)
     t.eq(r:check(portal("Arena"), world({ island = "Arena", shop = shop, crystals = 999 })), nil)
+end)
+
+t.test("spend first: the lock says what you can still afford", function()
+    local r = worldrules.new()
+    r:add("st", worldrules.spendFirst("Spendthrift"))
+    local shop = { { cost = 40, name = "Drill Shot" }, { cost = 30, name = "Banana" } }
+    t.eq(r:check(portal("Arena"), world({ island = "Shop", shop = shop, crystals = 60 })),
+        "Spendthrift: you can still afford Banana (30 crystals) - spend it first")
+    local totems = { { totemType = "Reroll", cost = 10, exploded = false } }
+    t.eq(r:check(portal("Arena"), world({ island = "Shop", totems = totems, crystals = 15 })),
+        "Spendthrift: you can still afford the Reroll totem (10 crystals) - spend it first")
 end)
 
 t.test("lockKinds: totems / chests / shop items / pickups by kind", function()
@@ -156,7 +167,7 @@ t.test("only crystal prices count as spending (some shop items cost health)", fu
     r2:add("st", worldrules.spendFirst("Spendthrift"))
     local shop = { { cost = 10, currency = "Health" }, { cost = 80, currency = "Crystal" } }
     t.eq(r2:check(portal("Arena"), world({ island = "Shop", shop = shop, crystals = 50 })), nil)
-    t.eq(r2:check(portal("Arena"), world({ island = "Shop", shop = shop, crystals = 80 })), "Spendthrift")
+    t.ok(r2:check(portal("Arena"), world({ island = "Shop", shop = shop, crystals = 80 })))
 end)
 
 t.test("manual-only locks don't apply to the mod's own auto-loot (Button-Masher)", function()

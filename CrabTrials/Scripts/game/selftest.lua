@@ -1097,6 +1097,190 @@ function Selftest:buildSteps()
         end)
     end
 
+    -- Death Wish (debug_selftest_deathwish.txt): the challenge blesses the New Run portal in the lobby
+    -- (and puts it back when switched off), island 1 is a Death Wish island, every portal after a
+    -- clear is blessed, and each special island type works with it: the next portal is steered to
+    -- Horde, Demolition, Elite, Boss, Gauntlet and Parkour in turn (written to the portal's
+    -- IslandType), and each must start with Death Wish and (except Parkour) be cleared.
+    if st.deathWishTest then
+        local blessing = require("core.blessing")
+        local DW = blessing.DEATH_WISH
+        local ISLAND = { Horde = 5, Demolition = 6, Gauntlet = 7, Parkour = 8, Elite = 10, Boss = 11 }  -- ECrabIslandType
+        local ORDER = { "Demolition", "Gauntlet", "Horde", "Elite", "Boss", "Parkour" }
+        local function gsInfo()
+            local gs = FindFirstOf("CrabGS")
+            local b, n, mods = -1, -1, {}
+            pcall(function() b = tonumber(gs.Blessing) end)
+            pcall(function()
+                local arr = gs.ChallengeModifiers
+                n = #arr
+                for i = 1, n do mods[#mods + 1] = st.gamestate.enumName("ECrabChallengeModifier", arr[i]) end
+            end)
+            return b, n, table.concat(mods, ",")
+        end
+        local function newRunPortal()
+            for _, p in ipairs(st:portals()) do
+                if p:GetFName():ToString():find("NewRun", 1, true) then return p end
+            end
+        end
+        local function blessingOf(p)
+            local b = -1
+            pcall(function() b = tonumber(p.PortalInfo.Blessing) end)
+            return b
+        end
+        local function heal()
+            pcall(function()
+                local h = st:pawn().HC.HealthInfo
+                h.CurrentHealth = h.CurrentMaxHealth
+            end)
+        end
+        local function checkIsland(state, label)
+            local b, n, mods = gsInfo()
+            st:check(b == DW and n == 10, label .. " is a Death Wish island",
+                string.format("%s island %d, blessing %d, %d modifiers (%s)", state.islandType, state.island, b, n, mods))
+        end
+
+        step("death wish: switch on in the lobby", function()
+            st.data.newRun = newRunPortal()
+            if not st.data.newRun then st:result("FAIL", "death wish", "no New Run portal") return { gotoEnd = true } end
+            st.data.original = blessingOf(st.data.newRun)
+            st.session:setOn("death_wish", true)
+            return 1.5
+        end)
+        step("death wish: lobby portal", function()
+            st:check(blessingOf(st.data.newRun) == DW, "the New Run portal gets Death Wish", "blessing " .. blessingOf(st.data.newRun))
+            st.session:setOn("death_wish", false)
+            return 1.5
+        end)
+        step("death wish: switched off", function()
+            st:check(blessingOf(st.data.newRun) == st.data.original, "switching it off puts the portal's blessing back",
+                string.format("blessing %d, was %d", blessingOf(st.data.newRun), st.data.original))
+            st.session:setOn("death_wish", true)
+            return 1.5
+        end)
+        step("death wish: new run", function()
+            st:check(blessingOf(st.data.newRun) == DW, "switched on again, the New Run portal has it again", "")
+            st:pawn():ServerInteract(st.data.newRun)
+            return 2
+        end)
+        step("death wish: island 1", function(state)
+            if not (state.island >= 1 and state.matchState == "StartedIsland") then return { again = 1 } end
+            checkIsland(state, "island 1")
+            st.data.next = 1
+            return 1
+        end, 90)
+
+        -- the loop: clear, check chests and portals, steer the next portal, check the island
+        step("death wish: clear", function(state)
+            heal()
+            if state.matchState == "ClearedIsland" then
+                st:result("PASS", state.islandType .. " island with Death Wish can be cleared", "island " .. state.island)
+                st.data.clearTries = 0
+                return 3
+            end
+            st.data.clearTries = (st.data.clearTries or 0) + 1
+            if st.data.clearTries > 160 then
+                st:result("FAIL", state.islandType .. " island with Death Wish can be cleared",
+                    "still " .. tostring(state.matchState) .. " after 2 minutes")
+                return { gotoEnd = true }
+            end
+            if state.matchState ~= "StartedIsland" then return { again = 1 } end
+            for _, e in ipairs(FindAllOf("CrabEnemyC") or {}) do
+                if valid(e) and not e.bIsEliminated then st:hit(e, 10000000, "Unblockable") end
+            end
+            if state.islandType == "Demolition" then
+                for _, d in ipairs(FindAllOf("CrabDestructible") or {}) do
+                    if valid(d) and not d:GetClass():GetFName():ToString():find("HealthRock", 1, true)
+                        and not st.worldGame:isA(d, "CrabChest") then
+                        st:hit(d, 10000000, "Unblockable")
+                    end
+                end
+            end
+            if st.data.clearTries % 20 == 0 then
+                st.log(string.format("selftest: %s island %d still %s", state.islandType, state.island, state.matchState))
+            end
+            return { again = 0.75 }
+        end, 150)
+        step("death wish: chests", function(state)
+            local names, legendary = {}, 0
+            for _, c in ipairs(FindAllOf("CrabChest") or {}) do
+                if valid(c) then
+                    local n = c:GetClass():GetFName():ToString()
+                    names[#names + 1] = n
+                    if n:find("Legendary", 1, true) then legendary = legendary + 1 end
+                end
+            end
+            st.data.chestTries = (st.data.chestTries or 0) + 1
+            local extra = ""
+            if state.islandType == "Gauntlet" then
+                pcall(function()
+                    local gs = FindFirstOf("CrabGS")
+                    extra = string.format(" | wave %s, %d gauntlet reward(s), %d pickups", tostring(gs.GauntletCurrentWave),
+                        #gs.GauntletRewards, #(FindAllOf("CrabInteractPickup") or {}))
+                end)
+            end
+            st.log(string.format("selftest: %s chests +%ds: %s%s", state.islandType, st.data.chestTries,
+                table.concat(names, ", "), extra))
+            if legendary == 0 and st.data.chestTries < 12 then return { again = 1 } end
+            st.data.chestTries = 0
+            st:check(legendary >= 1, state.islandType .. ": a Legendary chest after the clear", table.concat(names, ", "))
+            return 0.5
+        end, 20)
+        step("death wish: portals", function()
+            local portals = st:portals()
+            if #portals == 0 then
+                pcall(function() st:pawn():ServerAutoLoot() end)   -- portals wait for the reward chests
+                return { again = 2 }
+            end
+            return 1.5   -- give the challenge a moment to bless them
+        end, 60)
+        step("death wish: portals blessed, steer the next one", function(state)
+            local parts, bad, target = {}, 0, nil
+            for _, p in ipairs(st:portals()) do
+                local f = st.worldGame:portalFacts(p)
+                local b = blessingOf(p)
+                parts[#parts + 1] = f.dest .. ":" .. b
+                if f.dest ~= "Shop" and b ~= DW then bad = bad + 1 end
+                if f.dest ~= "Shop" and not target then target = p end
+            end
+            st:check(bad == 0, "every portal after island " .. state.island .. " has Death Wish (shops left alone)",
+                table.concat(parts, ", "))
+            local want = ORDER[st.data.next]
+            if not want then return { gotoEnd = true } end
+            if not target then
+                -- only a shop on offer (end of a biome): go through it and carry on from there
+                local shop = st:portals()[1]
+                st.data.fromIsland = state.island
+                st:teleportNear(shop)
+                st:pawn():ServerInteract(shop)
+                return { jump = "death wish: shop" }
+            end
+            st.data.want = want
+            local ok, err = pcall(function() target.IslandType = ISLAND[want] end)
+            if not ok then st:result("FAIL", "steer portal to " .. want, tostring(err)) return { gotoEnd = true } end
+            st.data.fromIsland = state.island
+            st:teleportNear(target)
+            st:pawn():ServerInteract(target)
+            return 2
+        end)
+        step("death wish: steered island", function(state)
+            if not (state.island > st.data.fromIsland and (state.matchState == "StartedIsland" or state.matchState == "ClearedIsland")) then
+                return { again = 1 }
+            end
+            local want = st.data.want
+            st:check(state.islandType == want, "the portal took us to " .. want, state.islandType)
+            checkIsland(state, want)
+            st.data.next = st.data.next + 1
+            if want == "Parkour" then return { gotoEnd = true } end   -- the test can't run a parkour course
+            return { jump = "death wish: clear" }
+        end, 90)
+        step("death wish: shop", function(state)
+            if not (state.island > st.data.fromIsland and state.islandType == "Shop") then return { again = 1 } end
+            st:result("PASS", "shop island reached", "island " .. state.island)
+            return { jump = "death wish: portals" }
+        end, 90)
+    end
+
     -- Timer probe (debug_selftest_timer.txt): which game value is the run timer? Logs the candidates
     -- each second through island 1, its clear, and a few seconds after.
     if st.timerProbe then

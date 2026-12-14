@@ -9,7 +9,7 @@
 
 # Crab Trials
 
-- **35 challenges**, each rated 1-5 stars for difficulty.
+- **36 challenges**, each rated 1-5 stars for difficulty.
 - **The rules are enforced, not just tracked.** A locked item can't be picked up, a locked portal
   won't open, and the prompt tells you why ("CAN'T PICK UP (NINJA)"). You can't fail a
   challenge by accident: dying is the only way to lose.
@@ -126,6 +126,7 @@ practice). **Whole run** means it's active for the entire run.
 | Dragon's Hoard | ★★★ | Whole run | You start with every Greed relic. |
 | Looter Shooter | ★★★ | Whole run | You start with Rare Treasure, Bounty Hunter and Driller. Chests are locked (reward chests are emptied for you). |
 | Randomizer | ★★★ | Whole run | At the start of every island your mods, perks and relics are randomized, like using a Randomizer totem. |
+| Death Wish | ★★★ | Whole run | Every island is a Death Wish island (the game's blessing): an elite enemy and 10 random challenge modifiers, and a bonus Legendary chest (not on Gauntlet islands). Shops are left alone. |
 
 **Salvage only** means you can't take the item, but you can still salvage it (X) for crystals.
 **Locked** means you can't do either.
@@ -243,8 +244,8 @@ ctx.services.world:remove(id)
 
 Other ready-made rules: `holdPortals`, `totemsFirst`, `spendFirst` and `lockPaid`. Wishes:
 `ctx.services.world:want(id, "rocks")` (health rocks can't be broken), `"autoloot"` (auto-loot
-after each clear) and `"emptychests"` (reward chests are emptied for nothing, so locked chests
-don't keep the portals shut).
+after each clear), `"emptychests"` (reward chests are emptied for nothing, so locked chests
+don't keep the portals shut) and `"deathwish"` (every portal but shops gets the Death Wish blessing).
 
 **Damage:** stop your gun, melee or ability from hurting enemies.
 

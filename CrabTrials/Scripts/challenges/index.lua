@@ -40,4 +40,5 @@ return {
     "dragons_hoard",
     "looter_shooter",
     "randomizer",
+    "death_wish",
 }
