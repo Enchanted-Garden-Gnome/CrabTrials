@@ -3,7 +3,8 @@
       "allowed"  - take it or salvage it as normal
       "salvage"  - salvage-only: can't take it, can still salvage (sell) it
       "locked"   - can't take it and can't salvage it
-    Item facts (built by game/items.lua):
+    Item facts (built by game/items.lua). lootPool is the label shown on the item ("Speed", "Health",
+    ...); tag is a hidden value most items don't have - go by lootPool for item classes:
       { category = "WeaponMod", rarity = "Common", tag = "Speed", lootPool = "Damage",
         name = "Big Shot", island = "Arena" }
     Challenges add a rule in activate and remove it in deactivate:

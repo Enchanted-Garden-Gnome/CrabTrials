@@ -1,6 +1,7 @@
 -- Chest priority: ctx.services.items:addPriority (core/itemrules.lua).
--- While a chest still holds a health item, its other items are locked. A health item is one from the
--- game's Health loot pool (the same pool as Health portals): Vitality, Mango, the armor rings, ...
+-- While a chest still holds a health item, its other items are locked. A health item is one with the
+-- Health label (the word and heart icon on it), which is the game's loot pool field: Vitality,
+-- Mango, the armor rings, ... (the same pool as Health portals).
 -- Not the item's "Healing" tag: that's a build tag most health items don't have, and it's also on
 -- items like the Vampire melee mod.
 -- Portal half: a Health portal locks the other portals.

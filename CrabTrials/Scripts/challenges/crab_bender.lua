@@ -1,5 +1,5 @@
--- Crab Bender: elemental weapon mods only (element = the mod's pickup tag: Ice, Fire,
--- Lightning, Poison, Arcane). Start requirement: canStart (see Session:startBlockers).
+-- Crab Bender: elemental weapon mods only (the ones with the Elemental label shown on the item,
+-- i.e. its loot pool; core/modrules.lua). Start requirement: canStart (see Session:startBlockers).
 -- Elemental portals come first (portal priority).
 local modrules = require("core.modrules")
 local worldrules = require("core.worldrules")
@@ -14,7 +14,7 @@ return {
         ctx.services.world:add(ctx.challenge.id, worldrules.portalPriority(
             ctx.challenge.name .. ": Elemental portals first", function(p) return p.pool == "Elemental" end))
         ctx.services.items:add(ctx.challenge.id, ctx.challenge.name, function(item)
-            if item.category == "WeaponMod" and not modrules.isElemental(item.tag) then return "salvage", "elemental mods only" end
+            if item.category == "WeaponMod" and not modrules.isElemental(item) then return "salvage", "elemental mods only" end
         end)
     end,
     deactivate = function(ctx)

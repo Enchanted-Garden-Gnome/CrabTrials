@@ -1,5 +1,5 @@
 -- Item rule + chest priority (core/itemrules.lua):
---   Speed-tagged items are salvage-only everywhere;
+--   Speed items (the Speed label on the item = its loot pool, not its pickup tag) are salvage-only everywhere;
 --   while a chest still holds one of PRIORITY, its other items are locked.
 -- Portal half: the portals stay locked while a Big Shot, Ring Of Power or Ring Of Tankiness lies on the island.
 local worldrules = require("core.worldrules")
@@ -22,7 +22,7 @@ return {
             function(i) return wanted[(i.name or ""):lower()] == true end))
         local items, id, name = ctx.services.items, ctx.challenge.id, ctx.challenge.name
         items:add(id, name, function(item)
-            if item.tag == "Speed" then return "salvage", "no Speed items" end
+            if item.lootPool == "Speed" then return "salvage", "no Speed items" end
         end)
         items:addPriority(id, name .. ": Big Shot and the Rings first", function(item)
             return type(item.name) == "string" and wanted[item.name:lower()] == true

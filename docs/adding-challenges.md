@@ -168,8 +168,8 @@ items:remove(owner)
 | `name` | e.g. `"Big Shot"` |
 | `category` | `Weapon`, `Ability`, `Melee`, `WeaponMod`, `AbilityMod`, `MeleeMod`, `Perk`, `Relic`, `Consumable` |
 | `rarity` | `Common`, `Epic`, `Legendary`, `Greed` |
-| `tag` | `ECrabPickupTag`: `Healing`, `Speed`, `Fire`, `Ice`, … |
-| `lootPool` | `ECrabLootPool`: `Health`, `Economy`, `Elemental`, … |
+| `lootPool` | `ECrabLootPool`: `Health`, `Speed`, `Economy`, `Elemental`, `Greed`, … This is the label (word and icon) shown on the item, so use it for "Speed items", "Health items" and so on. |
+| `tag` | `ECrabPickupTag`: `Healing`, `Speed`, `Fire`, `Ice`, … A hidden game value: most items have none (Fast Shot has the Speed label but no tag), so don't use it for item classes. |
 | `description` | the game's own text (Fragile looks for "max health" in it) |
 | `enhanceable` | weapon mods only: `NotEnhanceable`, `Enhanceable`, … |
 | `island` | the current island type, e.g. `"Shop"` |

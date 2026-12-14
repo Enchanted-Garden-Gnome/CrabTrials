@@ -73,8 +73,14 @@ end)
 t.test("Gangster also prioritizes Speed items in chests", function()
     local env = setup("gangster")
     local it = item({ name = "Big Shot" })
-    it.group, it.siblings = "chest", { item({ tag = "Speed" }) }
+    it.group, it.siblings = "chest", { item({ lootPool = "Speed" }) }
     t.eq((env.items:verdict(it)), "locked")
+    -- the item's Speed label is its loot pool (measured: Fast Shot has no tag, loot pool Speed)
+    local fast = item({ name = "Fast Shot", category = "WeaponMod", tag = "None", lootPool = "Speed" })
+    fast.group, fast.siblings = "chest", { item({ name = "Big Shot" }) }
+    t.eq((env.items:verdict(fast)), "allowed")
+    it.siblings = { fast }
+    t.eq((env.items:verdict(it)), "locked", "Fast Shot (Speed label, no tag) comes first")
 end)
 
 t.test("ground items hold the portals: Greedy, Lumbering, Spin Cycle", function()
@@ -88,6 +94,9 @@ t.test("ground items hold the portals: Greedy, Lumbering, Spin Cycle", function(
         t.ok(env.world:check(portal("Damage"), island({ ground = { lying } })), id)
         t.eq(env.world:check(portal("Damage"), island({ ground = { item() } })), nil, id)
     end
+    local env = setup("greedy")
+    t.ok(env.world:check(portal("Damage"), island({ ground = { item({ rarity = "Epic", lootPool = "Greed" }) } })),
+        "Greedy: an item with the Greed label holds the portals too")
 end)
 
 t.test("Chaos: shop items locked while an unused Enhancement totem is on the island", function()

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.1 (2026-12-13)
+
+- **Fix: Gangster and Lumbering** missed most Speed items. They went by a hidden game tag that
+  only 3 items have, not the Speed label shown on the item (23 items, e.g. Fast Shot, Rapid Fire,
+  Stamina, Thrusters). Gangster now puts every item with the Speed label first in chests, and
+  Lumbering makes every one of them salvage-only.
+- **Crab Bender** now goes by the Elemental label too, so Spore Shot, Arcane Blast and Random Shot
+  count as elemental weapon mods (for the run and for its start requirement).
+- **Greedy** also counts items with the Greed label, not only Greed-rarity ones.
+
 ## 1.1.0 (2026-12-13)
 
 - **New challenge: Looter Shooter** (★★★). You start with Rare Treasure, Bounty Hunter and

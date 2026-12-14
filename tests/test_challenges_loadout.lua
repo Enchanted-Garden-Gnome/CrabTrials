@@ -296,20 +296,22 @@ t.test("Crab Bender: non-elemental weapon mods are salvage-only during the run",
     local c = load("crab_bender")
     local env = newEnv()
     session.activateEffect(c, ctx(env, c, NEW))
-    t.eq(verdict(env, { category = "WeaponMod", tag = "None", name = "Big Shot" }), "salvage")
-    t.eq(verdict(env, { category = "WeaponMod", tag = "Fire", name = "Fire Shot" }), "allowed")
-    t.eq(verdict(env, { category = "Perk", tag = "None" }), "allowed")
+    t.eq(verdict(env, { category = "WeaponMod", tag = "None", lootPool = "Damage", name = "Big Shot" }), "salvage")
+    t.eq(verdict(env, { category = "WeaponMod", tag = "Fire", lootPool = "Elemental", name = "Fire Shot" }), "allowed")
+    -- the Elemental label decides, not the hidden tag (measured: Spore Shot has no tag)
+    t.eq(verdict(env, { category = "WeaponMod", tag = "None", lootPool = "Elemental", name = "Spore Shot" }), "allowed")
+    t.eq(verdict(env, { category = "Perk", tag = "None", lootPool = "Damage" }), "allowed")
     session.deactivateEffect(c, ctx(env, c, NEW))
     t.eq(env.items:isEmpty(), true)
 end)
 
 t.test("Crab Bender can only start with an elemental weapon mod", function()
     local c = load("crab_bender")
-    local env = newEnv({ mods = { { name = "Big Shot", tag = "None" } } })
+    local env = newEnv({ mods = { { name = "Big Shot", tag = "None", lootPool = "Damage" } } })
     local ok, why = session.startCheck(c, ctx(env, c))
     t.eq(ok, false)
-    t.ok(why:find("elemental", 1, true), why)
-    env.mods[2] = { name = "Ice Shot", tag = "Ice" }
+    t.ok(why:find("Elemental", 1, true), why)
+    env.mods[2] = { name = "Arcane Blast", tag = "None", lootPool = "Elemental" }
     t.eq((session.startCheck(c, ctx(env, c))), true)
 end)
 

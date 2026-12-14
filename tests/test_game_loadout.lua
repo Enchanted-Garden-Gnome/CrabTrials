@@ -46,7 +46,7 @@ local function setup()
         cdo = da("CrabWeaponDA", "/Script/CrabChampions.Default__CrabWeaponDA", "", {}),
     }
     local spiral = da("CrabWeaponModDA", "/Game/M/DA_WeaponMod_SpiralShot", "Spiral Shot", { PickupTag = 0, WeaponModType = 6 })
-    local fire = da("CrabWeaponModDA", "/Game/M/DA_WeaponMod_FireShot", "Fire Shot", { PickupTag = 7, WeaponModType = 37 })
+    local fire = da("CrabWeaponModDA", "/Game/M/DA_WeaponMod_FireShot", "Fire Shot", { PickupTag = 7, LootPool = 3, WeaponModType = 37 })
     local unlockedWeapons = tarray({ W.wand }, function() return nil end)
     local gi = obj("GI", { bDebugUnlockAllContent = false,
         SG = obj("SG", { UnlockedWeapons = unlockedWeapons, WeaponDA = W.rifle, AbilityDA = nil, MeleeDA = nil }) })
@@ -71,7 +71,10 @@ local function setup()
     LoadAsset = function() return nil end
     local gamestate = {
         localController = function() return pc end,
-        enumName = function(_, v) return ({ [0] = "None", [7] = "Fire" })[v] or "#" .. tostring(v) end,
+        enumName = function(enum, v)
+            if enum == "ECrabLootPool" then return ({ [0] = "None", [3] = "Elemental" })[v] or "#" .. tostring(v) end
+            return ({ [0] = "None", [7] = "Fire" })[v] or "#" .. tostring(v)
+        end,
     }
     local logs = {}
     package.loaded["game.loadout"] = nil
@@ -109,6 +112,7 @@ t.test("weapon mods, free slots, give and remove", function()
     local l = env.loadout
     t.eq(l:weaponMods()[1].name, "Fire Shot")
     t.eq(l:weaponMods()[1].tag, "Fire")
+    t.eq(l:weaponMods()[1].lootPool, "Elemental")
     t.eq(l:freeWeaponModSlots(), 2)
     t.eq(l:giveWeaponMod("Spiral Shot"), true)
     t.eq(#env.modData, 2)

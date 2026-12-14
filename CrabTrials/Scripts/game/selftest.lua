@@ -958,6 +958,60 @@ function Selftest:buildSteps()
                 end
             end
             st.log("tags probe: " .. n .. " items")
+            -- every field of a few items, and of widget classes that look like item cards
+            local function fields(obj, label)
+                pcall(function()
+                    local cls = obj:GetClass()
+                    while cls and cls:IsValid() do
+                        local cname = cls:GetFName():ToString()
+                        cls:ForEachProperty(function(prop)
+                            local pname = prop:GetFName():ToString()
+                            local ok, v = pcall(function() return obj[pname] end)
+                            local text = tostring(v)
+                            if ok and type(v) == "userdata" then
+                                pcall(function() text = v:ToString() end)
+                                pcall(function() if v.GetFullName then text = v:GetFullName() end end)
+                            end
+                            st.log(string.format("fields probe: %s | %s.%s (%s) = %s", label, cname, pname,
+                                prop:GetClass():GetFName():ToString(), text))
+                        end)
+                        cls = cls:GetSuperStruct()
+                    end
+                end)
+            end
+            local want = { ["Fast Shot"] = true, ["Vitality"] = true, ["Vampire"] = true, ["Speed Demon"] = true }
+            for _, cls in ipairs({ "CrabWeaponModDA", "CrabMeleeModDA", "CrabPerkDA" }) do
+                for _, da in ipairs(FindAllOf(cls) or {}) do
+                    local ok, name = pcall(function() return da.Name:ToString() end)
+                    if ok and want[name] and not da:GetFullName():find("Default__", 1, true) then
+                        want[name] = nil
+                        fields(da, name)
+                    end
+                end
+            end
+            -- widget / struct classes whose names mention loot, pool, tag, pickup or category
+            local seen = 0
+            pcall(function()
+                ForEachUObject(function(obj)
+                    if seen < 400 then
+                        local ok, full = pcall(function() return obj:GetFullName() end)
+                        if ok and full and (full:find("^WidgetBlueprintGeneratedClass ") or full:find("^Class /Script/CrabChampions"))
+                            and (full:find("Pickup") or full:find("Loot") or full:find("Tag") or full:find("Item")
+                                or full:find("Inventory") or full:find("Card")) then
+                            seen = seen + 1
+                            local props = {}
+                            pcall(function() obj:ForEachProperty(function(prop)
+                                local pn = prop:GetFName():ToString()
+                                local l = pn:lower()
+                                if l:find("pool") or l:find("tag") or l:find("icon") or l:find("categ") or l:find("type") then
+                                    props[#props + 1] = pn
+                                end
+                            end) end)
+                            st.log("classes probe: " .. full .. " | " .. table.concat(props, ", "))
+                        end
+                    end
+                end)
+            end)
             return { gotoEnd = true }
         end)
     end

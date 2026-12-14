@@ -198,7 +198,8 @@ function Loadout:weaponMods()
     for i = 1, #arr do
         local da = arr[i].WeaponModDA
         if valid(da) then
-            list[#list + 1] = { name = nameOf(da), tag = self.gamestate.enumName("ECrabPickupTag", da.PickupTag), da = da }
+            list[#list + 1] = { name = nameOf(da), tag = self.gamestate.enumName("ECrabPickupTag", da.PickupTag),
+                lootPool = self.gamestate.enumName("ECrabLootPool", da.LootPool), da = da }
         end
     end
     return list

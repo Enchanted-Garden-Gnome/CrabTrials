@@ -1,20 +1,16 @@
--- Small decisions about weapon mods (Crab Bender, Spin Cycle). Mods are { name, tag }
--- where tag is the ECrabPickupTag name, e.g. "Fire".
+-- Small decisions about weapon mods (Crab Bender, Spin Cycle). Mods are { name, lootPool, ... }
+-- where lootPool is the ECrabLootPool name: the label (word + icon) shown on the item, e.g. "Elemental".
 local modrules = {}
 
--- The game's element tags. A weapon mod is elemental if its pickup tag is one of these.
-modrules.ELEMENTS = { "Ice", "Fire", "Lightning", "Poison", "Arcane" }
-
-local ELEMENT_SET = {}
-for _, e in ipairs(modrules.ELEMENTS) do ELEMENT_SET[e] = true end
-
-function modrules.isElemental(tag)
-    return ELEMENT_SET[tag] == true
+-- A weapon mod is elemental when it has the Elemental label. (Not its hidden pickup tag: Spore
+-- Shot, Arcane Blast and Random Shot are Elemental but have no tag.)
+function modrules.isElemental(mod)
+    return type(mod) == "table" and mod.lootPool == "Elemental"
 end
 
 function modrules.hasElemental(mods)
     for _, m in ipairs(mods or {}) do
-        if modrules.isElemental(m.tag) then return true end
+        if modrules.isElemental(m) then return true end
     end
     return false
 end
@@ -31,8 +27,7 @@ function modrules.missing(owned, wanted)
 end
 
 function modrules.elementalStartMessage(label)
-    return string.format("%s: you need an elemental weapon mod (%s) before you can start the run",
-        label, table.concat(modrules.ELEMENTS, ", "))
+    return string.format("%s: you need a weapon mod with the Elemental label before you can start the run", label)
 end
 
 return modrules

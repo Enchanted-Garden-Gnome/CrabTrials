@@ -203,6 +203,7 @@ end)
 
 t.test("Greedy: Greed rarity or Economy pool locks the rest of its chest", function()
     local v = priorityVerdicts("greedy")
+    t.eq(v("chest", {}, { { rarity = "Epic", lootPool = "Greed" } }), "locked", "the Greed label counts too")
     t.eq(v("chest", {}, { { rarity = "Greed" } }), "locked")
     t.eq(v("chest", {}, { { lootPool = "Economy" } }), "locked")
     t.eq(v("chest", { rarity = "Greed" }, { { lootPool = "Economy" } }), "allowed")
@@ -213,10 +214,13 @@ end)
 
 t.test("Lumbering: Speed items are salvage-only everywhere", function()
     local v = priorityVerdicts("lumbering")
-    t.eq(v(nil, { tag = "Speed" }), "salvage")
-    t.eq(v("chest", { tag = "Speed" }, {}), "salvage")
-    t.eq(v(nil, { island = "Shop", tag = "Speed" }), "salvage")
-    t.eq(v(nil, { tag = "Healing" }), "allowed")
+    local SPEED = { lootPool = "Speed" }
+    t.eq(v(nil, SPEED), "salvage")
+    t.eq(v("chest", SPEED, {}), "salvage")
+    t.eq(v(nil, { island = "Shop", lootPool = "Speed" }), "salvage")
+    t.eq(v(nil, { lootPool = "Health" }), "allowed")
+    -- the Speed label is the loot pool: Fast Shot has no tag at all
+    t.eq(v(nil, { name = "Fast Shot", category = "WeaponMod", tag = "None", lootPool = "Speed" }), "salvage")
 end)
 
 t.test("Lumbering: Big Shot, Ring Of Power and Ring Of Tankiness lock the rest of their chest", function()
@@ -229,7 +233,7 @@ t.test("Lumbering: Big Shot, Ring Of Power and Ring Of Tankiness lock the rest o
     t.eq(v("chest", { name = "Other" }, { { name = "Big Shots" } }), "allowed")
     t.eq(v("ground", { name = "Other" }, { { name = "Big Shot" } }), "allowed")
     -- a Speed item next to a priority item is locked, not just salvage-only
-    t.eq(v("chest", { tag = "Speed" }, { { name = "Big Shot" } }), "locked")
+    t.eq(v("chest", { lootPool = "Speed" }, { { name = "Big Shot" } }), "locked")
 end)
 
 t.test("Chaos: non-enhancement weapon mods are locked while an enhancement mod is on offer", function()

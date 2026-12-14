@@ -220,13 +220,15 @@ Always pass `ctx.challenge.id` as the owner, and remove it again in `deactivate`
 ctx.services.items:add(id, name, function(item)
     if item.rarity ~= "Common" then return "salvage", "Common items only" end   -- or "locked"
 end)
--- "X first": while a chest holds a healing item, its other items are locked
-ctx.services.items:addPriority(id, name .. ": healing items first", function(item) return item.tag == "Healing" end)
+-- "X first": while a chest holds a health item, its other items are locked
+ctx.services.items:addPriority(id, name .. ": health items first", function(item) return item.lootPool == "Health" end)
 ctx.services.items:remove(id)
 ```
 
-`item` has `name`, `category` (Weapon, WeaponMod, Perk, Relic, …), `rarity`, `tag`, `lootPool`
-and `description`.
+`item` has `name`, `category` (Weapon, WeaponMod, Perk, Relic, …), `rarity`, `lootPool`, `tag`
+and `description`. `lootPool` is the label shown on the item (e.g. "Speed" with arrows, "Health"
+with a heart): use it for "Speed items", "Health items" and so on. `tag` is a hidden game value
+most items don't have.
 
 **World:** lock portals, totems, chests and shop items.
 
