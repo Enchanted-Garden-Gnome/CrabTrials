@@ -229,7 +229,8 @@ world:block(owner, action, message)   -- action: "drop", "slots" (buy slots) or 
 world:want(owner, wish)               -- wish: "rocks" (unbreakable health rocks),
                                       -- "autoloot" (auto-loot after each cleared non-shop island),
                                       -- "emptychests" (see below) or "deathwish" (every portal but
-                                      -- shops gets the Death Wish blessing; in the lobby only New Run)
+                                      -- shops gets the Death Wish blessing, in the lobby only New Run;
+                                      -- the blessing's bonus Legendary chest is emptied and hidden)
 ```
 
 Both are undone by `world:remove(owner)`.

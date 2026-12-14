@@ -22,7 +22,7 @@ Dev.__index = Dev
 
 local SELFTEST_MODES = { "rocks", "controls", "autoloot", "alcraft", "alcraft2", "alexp", "almax", "alfaulty",
     "altakeover", "albig", "short", "dmgkeys", "sidefx", "prompt", "lobbycontrols", "hoard", "assets", "timer", "modfx", "random", "looter",
-    "reload", "tags", "deathwish" }
+    "reload", "tags", "deathwish", "dwshot", "dwgauntlet", "dwoff" }
 
 -- deps: { modDir, log, gamestate, session, challenges, menu, config, worldGame, worldRules, itemRules,
 --         itemGate, loadout, blocklist, player, damageMeter, popups, popupItem, startBlockedMessage }
@@ -83,7 +83,10 @@ function Dev:armSelftest()
         looterTest = flag.looter,
         reloadTest = flag.reload,
         tagsProbe = flag.tags,
-        deathWishTest = flag.deathwish,
+        deathWishTest = flag.deathwish or flag.dwshot or flag.dwgauntlet,
+        dwGauntlet = flag.dwgauntlet,
+        dwOff = flag.dwoff,
+        dwShot = flag.dwshot,
         alBig = flag.albig,
         alMaxIsland = (flag.short or flag.albig) and 7 or nil }
     self.selfTest:install()

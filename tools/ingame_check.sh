@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Launches the game, waits for a UE4SS.log line, takes a screenshot, then closes the game.
+# A crash during start-up is retried (up to 10 launches); a crash once the mod is running is not.
 #   tools/ingame_check.sh <seconds> <grep-pattern> [flag-file ...]
 # Flag files are created in the installed Mods/CrabTrials/ for this run only and are always
 # removed again on exit (even on failure or Ctrl-C). Never sends mouse or keyboard input.
@@ -43,6 +44,12 @@ for attempt in $(seq 1 10); do
   done
   echo "attempt $attempt: $result"
   [ "$result" = crash ] || break
+  # Only a crash while the game starts up (before the mod runs) is retried; one after the mod is
+  # running is a real failure and ends the check.
+  if grep -aq "\[CrabTrials\] watching the game state" "$LOGFILE" 2>/dev/null; then
+    echo "crashed after the mod started - not retrying"
+    break
+  fi
 done
 
 if [ "$result" = ok ]; then

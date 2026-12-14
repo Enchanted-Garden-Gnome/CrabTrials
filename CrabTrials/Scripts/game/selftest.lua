@@ -1106,7 +1106,39 @@ function Selftest:buildSteps()
         local blessing = require("core.blessing")
         local DW = blessing.DEATH_WISH
         local ISLAND = { Horde = 5, Demolition = 6, Gauntlet = 7, Parkour = 8, Elite = 10, Boss = 11 }  -- ECrabIslandType
-        local ORDER = { "Demolition", "Gauntlet", "Horde", "Elite", "Boss", "Parkour" }
+        local ORDER = st.dwGauntlet and { "Gauntlet" } or { "Demolition", "Gauntlet", "Horde", "Elite", "Boss", "Parkour" }
+        -- Gauntlet islands are started and ended by hand: interact with the start object once, and
+        -- choose End Island as soon as it's offered.
+        local function gauntletStep(state)
+            st.data.gUsed = st.data.gUsed or {}
+            local gs = FindFirstOf("CrabGS")
+            local wave = 0
+            pcall(function() wave = tonumber(gs.GauntletCurrentWave) or 0 end)
+            local found, counts = {}, {}
+            for _, cls in ipairs({ "BP_Gauntlet_IncreaseChallenge_C", "BP_Gauntlet_EndIsland_C" }) do
+                local list = FindAllOf(cls) or {}
+                counts[#counts + 1] = cls:gsub("^BP_", ""):gsub("_C$", "") .. "=" .. #list
+                for _, a in ipairs(list) do
+                    if valid(a) and not st.data.gUsed[a:GetAddress()] then found[cls] = a end
+                end
+            end
+            -- start with IncreaseChallenge (wave 0), then end the island as soon as End Island is offered
+            local use = (wave >= 1 and found.BP_Gauntlet_EndIsland_C) or (wave == 0 and found.BP_Gauntlet_IncreaseChallenge_C)
+            if use then
+                st.data.gUsed[use:GetAddress()] = true
+                st:teleportNear(use)
+                local ok, err = pcall(function() st:pawn():ServerInteract(use) end)
+                st.log(string.format("selftest: gauntlet: wave %d, used %s (%s)", wave, use:GetClass():GetFName():ToString(),
+                    ok and "ok" or tostring(err)))
+            end
+            st.data.gLog = (st.data.gLog or 0) + 1
+            if st.data.gLog % 4 == 1 then
+                local rewards = "?"
+                pcall(function() rewards = tostring(#gs.GauntletRewards) end)
+                st.log(string.format("selftest: gauntlet: %s, wave %s, %s reward(s), %s", state.matchState, wave, rewards,
+                    table.concat(counts, " ")))
+            end
+        end
         local function gsInfo()
             local gs = FindFirstOf("CrabGS")
             local b, n, mods = -1, -1, {}
@@ -1148,11 +1180,13 @@ function Selftest:buildSteps()
             return 1.5
         end)
         step("death wish: lobby portal", function()
+            if st.dwOff then return 0 end
             st:check(blessingOf(st.data.newRun) == DW, "the New Run portal gets Death Wish", "blessing " .. blessingOf(st.data.newRun))
             st.session:setOn("death_wish", false)
             return 1.5
         end)
         step("death wish: switched off", function()
+            if st.dwOff then st.session:setOn("death_wish", true) return 1.5 end
             st:check(blessingOf(st.data.newRun) == st.data.original, "switching it off puts the portal's blessing back",
                 string.format("blessing %d, was %d", blessingOf(st.data.newRun), st.data.original))
             st.session:setOn("death_wish", true)
@@ -1160,6 +1194,10 @@ function Selftest:buildSteps()
         end)
         step("death wish: new run", function()
             st:check(blessingOf(st.data.newRun) == DW, "switched on again, the New Run portal has it again", "")
+            if st.dwOff then   -- comparison run: the same islands without Death Wish
+                st.session:setOn("death_wish", false)
+                st.log("selftest: comparison run - Death Wish switched off")
+            end
             st:pawn():ServerInteract(st.data.newRun)
             return 2
         end)
@@ -1184,6 +1222,7 @@ function Selftest:buildSteps()
                     "still " .. tostring(state.matchState) .. " after 2 minutes")
                 return { gotoEnd = true }
             end
+            if state.islandType == "Gauntlet" then gauntletStep(state) end
             if state.matchState ~= "StartedIsland" then return { again = 1 } end
             for _, e in ipairs(FindAllOf("CrabEnemyC") or {}) do
                 if valid(e) and not e.bIsEliminated then st:hit(e, 10000000, "Unblockable") end
@@ -1203,8 +1242,13 @@ function Selftest:buildSteps()
         end, 150)
         step("death wish: chests", function(state)
             local names, legendary = {}, 0
+            local bonus = st.worldGame.bonusChest
+            if bonus and valid(bonus) then pcall(function() st.data.bonusAt = bonus:K2_GetActorLocation() end) end
             for _, c in ipairs(FindAllOf("CrabChest") or {}) do
-                if valid(c) then
+                -- the taken bonus chest stays (emptied and hidden): count only chests you can see
+                local hidden = false
+                pcall(function() hidden = c.bHidden == true end)
+                if valid(c) and not hidden then
                     local n = c:GetClass():GetFName():ToString()
                     names[#names + 1] = n
                     if n:find("Legendary", 1, true) then legendary = legendary + 1 end
@@ -1215,15 +1259,35 @@ function Selftest:buildSteps()
             if state.islandType == "Gauntlet" then
                 pcall(function()
                     local gs = FindFirstOf("CrabGS")
-                    extra = string.format(" | wave %s, %d gauntlet reward(s), %d pickups", tostring(gs.GauntletCurrentWave),
-                        #gs.GauntletRewards, #(FindAllOf("CrabInteractPickup") or {}))
+                    local picks = {}
+                    for _, p in ipairs(FindAllOf("CrabInteractPickup") or {}) do
+                        local f = valid(p) and st.items:factsFor(p, "Arena")
+                        if f then picks[#picks + 1] = string.format("%s/%s", tostring(f.name), tostring(f.rarity)) end
+                    end
+                    extra = string.format(" | wave %s, %d gauntlet reward(s), pickups: %s", tostring(gs.GauntletCurrentWave),
+                        #gs.GauntletRewards, table.concat(picks, ", "))
                 end)
             end
             st.log(string.format("selftest: %s chests +%ds: %s%s", state.islandType, st.data.chestTries,
                 table.concat(names, ", "), extra))
-            if legendary == 0 and st.data.chestTries < 12 then return { again = 1 } end
+            -- the challenge takes the bonus Legendary chest away; a boss keeps its own one
+            -- (on a Gauntlet, watch the full 12 s: does a bonus chest come at all?)
+            local watchAll = state.islandType == "Gauntlet"
+            if (watchAll or not st.worldGame.bonusDone) and st.data.chestTries < 12 then return { again = 1 } end
+            if st.dwShot and st.data.bonusAt then
+                -- look at where the removed chest stood, then stop for the screenshot
+                local l = st.data.bonusAt
+                pcall(function()
+                    st:pawn():K2_TeleportTo({ X = l.X + 700, Y = l.Y, Z = l.Z + 250 }, { Pitch = 0, Yaw = 180, Roll = 0 })
+                    st:pawn().Controller:SetControlRotation({ Pitch = -15, Yaw = 180, Roll = 0 })
+                end)
+                st.log("selftest: looking at the removed chest's spot for the screenshot")
+                return { gotoEnd = true }
+            end
             st.data.chestTries = 0
-            st:check(legendary >= 1, state.islandType .. ": a Legendary chest after the clear", table.concat(names, ", "))
+            local want = state.islandType == "Boss" and 1 or 0
+            st:check(legendary == want, string.format("%s: the bonus Legendary chest is taken away (%d left)",
+                state.islandType, want), table.concat(names, ", "))
             return 0.5
         end, 20)
         step("death wish: portals", function()

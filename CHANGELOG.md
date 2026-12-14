@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1 (2026-12-14)
+
+- **Death Wish** is now ★★★★★: it takes away the bonus Legendary chest the blessing gives. One
+  Legendary chest goes after each island, so one you'd have had anyway (a boss's) stays.
+
 ## 1.2.0 (2026-12-13)
 
 - **New challenge: Death Wish** (★★★). Every island is a Death Wish island, using the game's own

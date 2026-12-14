@@ -126,7 +126,7 @@ practice). **Whole run** means it's active for the entire run.
 | Dragon's Hoard | ★★★ | Whole run | You start with every Greed relic. |
 | Looter Shooter | ★★★ | Whole run | You start with Rare Treasure, Bounty Hunter and Driller. Chests are locked (reward chests are emptied for you). |
 | Randomizer | ★★★ | Whole run | At the start of every island your mods, perks and relics are randomized, like using a Randomizer totem. |
-| Death Wish | ★★★ | Whole run | Every island is a Death Wish island (the game's blessing): an elite enemy and 10 random challenge modifiers, and a bonus Legendary chest (not on Gauntlet islands). Shops are left alone. |
+| Death Wish | ★★★★★ | Whole run | Every island is a Death Wish island (the game's blessing): an elite enemy and 10 random challenge modifiers, but without the blessing's bonus Legendary chest. Shops are left alone. |
 
 **Salvage only** means you can't take the item, but you can still salvage it (X) for crystals.
 **Locked** means you can't do either.
@@ -245,7 +245,8 @@ ctx.services.world:remove(id)
 Other ready-made rules: `holdPortals`, `totemsFirst`, `spendFirst` and `lockPaid`. Wishes:
 `ctx.services.world:want(id, "rocks")` (health rocks can't be broken), `"autoloot"` (auto-loot
 after each clear), `"emptychests"` (reward chests are emptied for nothing, so locked chests
-don't keep the portals shut) and `"deathwish"` (every portal but shops gets the Death Wish blessing).
+don't keep the portals shut) and `"deathwish"` (every portal but shops gets the Death Wish blessing, without its bonus
+Legendary chest).
 
 **Damage:** stop your gun, melee or ability from hurting enemies.
 

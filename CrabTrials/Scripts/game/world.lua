@@ -726,6 +726,75 @@ function World:unblessPortals()
     end
 end
 
+-- Death Wish takes the blessing's bonus Legendary chest away: once per cleared Death Wish island,
+-- the first Legendary chest that shows up within BONUS_WATCH seconds of the clear is emptied for
+-- nothing and hidden. It must NOT be destroyed: the game keeps its own list of the island's reward
+-- chests (portals, auto-loot) and crashes on a destroyed one (seen in game, Dec 2026). Emptying is
+-- what Looter Shooter does to every reward chest: the mod opens it and switches its items off.
+local BONUS_WATCH = 15
+local BONUS_OPEN_WAIT = 5   -- seconds to wait for an opened chest's items to spawn
+
+function World:takeBonusChest(state, now)
+    if self.bonusDone then return end
+    -- the island's blessing is read while it's fought (it may not be kept once it's cleared)
+    if state.matchState ~= "ClearedIsland" then
+        local gs = FindFirstOf("CrabGS")
+        if valid(gs) then self.islandBlessing = tonumber(gs.Blessing) end
+        return
+    end
+    local c = self.bonusChest
+    if c then return self:emptyBonusChest(c, now) end
+    self.bonusSince = self.bonusSince or now
+    if now - self.bonusSince > BONUS_WATCH then
+        self.bonusDone = true
+        self.log("Death Wish: no Legendary chest to take away on this island")
+        return
+    end
+    if self.islandBlessing ~= blessing.DEATH_WISH or not blessing.givesBonusChest(state.islandType) then
+        self.bonusDone = true
+        self.log(string.format("Death Wish: no bonus chest on this island (%s, blessing %s)", state.islandType,
+            tostring(self.islandBlessing)))
+        return
+    end
+    local chests, names = {}, {}
+    for _, ch in ipairs(FindAllOf("CrabChest") or {}) do
+        if valid(ch) then
+            chests[#chests + 1] = ch
+            names[#names + 1] = ch:GetClass():GetFName():ToString()
+        end
+    end
+    local i = blessing.bonusChest(names)
+    if not i then return end
+    self.bonusChest, self.bonusAt = chests[i], now
+    self.log(string.format("Death Wish: taking the bonus Legendary chest away (%d chest(s) here: %s)", #names,
+        table.concat(names, ", ")))
+end
+
+function World:emptyBonusChest(c, now)
+    if not valid(c) then self.bonusDone = true return end
+    if c.SpawnedPickups:GetArrayNum() == 0 then
+        if not self.bonusOpened then
+            local player = self.gamestate.localPlayer()
+            if not player then return end
+            self:useAsMod(player, c)
+            self.bonusOpened = true
+        elseif now - self.bonusAt > BONUS_OPEN_WAIT then
+            self.bonusDone = true
+            self.log("Death Wish: the bonus chest's items never appeared")
+        end
+        return
+    end
+    local n = 0
+    for _, p in ipairs(chestPickups(c)) do
+        switchOff(p)
+        n = n + 1
+    end
+    pcall(function() c:SetActorHiddenInGame(true) end)
+    pcall(function() c:SetActorEnableCollision(false) end)
+    self.bonusDone = true
+    self.log(string.format("Death Wish: bonus Legendary chest emptied (%d item(s)) and hidden", n))
+end
+
 -- Death Wish: bless the portals as they appear (checked twice a second); put them back when off.
 -- Runs in the lobby too (main.lua), for the New Run portal.
 function World:tickBlessing(state, now)
@@ -738,6 +807,13 @@ function World:tickBlessing(state, now)
                 self.log("couldn't bless the portals: " .. tostring(err))
             end
         end
+        if state.islandType ~= "Lobby" then
+            local ok, err = pcall(self.takeBonusChest, self, state, now)
+            if not ok then
+                self.bonusDone = true
+                self.log("couldn't take the bonus chest away: " .. tostring(err))
+            end
+        end
     elseif next(self.blessed) then
         local ok, err = pcall(self.unblessPortals, self)
         if not ok then self.log("couldn't put the portal blessings back: " .. tostring(err)) self.blessed = {} end
@@ -748,6 +824,8 @@ end
 function World:mapChanged()
     self.promptHidden = {}
     self.blessed = {}
+    self.bonusDone, self.bonusSince, self.islandBlessing = false, nil, nil
+    self.bonusChest, self.bonusAt, self.bonusOpened = nil, nil, false
     self.rocks = {}
     self.autoLootAt = nil
     self.autoQueue = {}
