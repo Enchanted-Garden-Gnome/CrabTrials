@@ -1242,13 +1242,12 @@ function Selftest:buildSteps()
         end, 150)
         step("death wish: chests", function(state)
             local names, legendary = {}, 0
-            local bonus = st.worldGame.bonusChest
-            if bonus and valid(bonus) then pcall(function() st.data.bonusAt = bonus:K2_GetActorLocation() end) end
+            local locked = nil
+            for _, l in pairs(st.worldGame.lockedChests) do if valid(l.chest) then locked = l.chest end end
+            if locked then pcall(function() st.data.bonusAt = locked:K2_GetActorLocation() end) end
             for _, c in ipairs(FindAllOf("CrabChest") or {}) do
-                -- the taken bonus chest stays (emptied and hidden): count only chests you can see
-                local hidden = false
-                pcall(function() hidden = c.bHidden == true end)
-                if valid(c) and not hidden then
+                -- the bonus chest stays, locked: count only the Legendary chests you can open
+                if valid(c) and not st.worldGame:chestLock(c) then
                     local n = c:GetClass():GetFName():ToString()
                     names[#names + 1] = n
                     if n:find("Legendary", 1, true) then legendary = legendary + 1 end
@@ -1288,8 +1287,23 @@ function Selftest:buildSteps()
             local want = state.islandType == "Boss" and 1 or 0
             st:check(legendary == want, string.format("%s: the bonus Legendary chest is taken away (%d left)",
                 state.islandType, want), table.concat(names, ", "))
+            -- try to open the locked one yourself
+            st.data.lockedChest = locked
+            if locked then
+                st:teleportNear(locked)
+                pcall(function() st:pawn():ServerInteract(locked) end)
+                return 1.5
+            end
             return 0.5
         end, 20)
+        step("death wish: the locked chest stays shut", function(state)
+            local c = st.data.lockedChest
+            if not c then return 0 end
+            local n = -1
+            pcall(function() n = c.SpawnedPickups:GetArrayNum() end)
+            st:check(n == 0, state.islandType .. ": the locked bonus chest can't be opened", "items out: " .. n)
+            return 0.5
+        end)
         step("death wish: portals", function()
             local portals = st:portals()
             if #portals == 0 then

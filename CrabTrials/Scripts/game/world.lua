@@ -52,6 +52,7 @@ function world.new(opts)
     self.rocks = {}          -- [address] = { actor, original immune types }
     self.rockCheckAt = 0
     self.blessed = {}        -- [portal address] = { portal, original blessing } (Death Wish)
+    self.lockedChests = {}   -- [chest address] = { chest, message } (Death Wish's bonus chest)
     self.blessCheckAt = 0
     self.autoLootAt = nil
     self.trace = false
@@ -195,6 +196,10 @@ function World:interactBlock(target)
     local facts = self:targetFacts(target)
     if not facts then return nil end
     local island = self.island()
+    if facts.kind == "chest" then
+        local m = self:chestLock(target)
+        if m then return m end
+    end
     if facts.kind == "portal" then
         if self.testLock then
             local m = self.testLock(facts.dest)
@@ -332,9 +337,15 @@ local CALL_PRICE = 2147483647
 
 function World:beforeAutoLoot()
     self:restoreAutoLootChanges()
+    for _, l in pairs(self.lockedChests) do
+        if valid(l.chest) then
+            self.autoPriced[#self.autoPriced + 1] = { chest = l.chest, cost = l.chest.Cost }
+            l.chest.Cost = CALL_PRICE
+        end
+    end
     if not self:takingOver() then return end
     for _, c in ipairs(FindAllOf("CrabChest") or {}) do
-        if isRewardChest(c) then
+        if isRewardChest(c) and not self:chestLock(c) then   -- (a locked chest is priced above)
             self.autoPriced[#self.autoPriced + 1] = { chest = c, cost = c.Cost }
             c.Cost = CALL_PRICE
             for _, p in ipairs(chestPickups(c)) do
@@ -364,7 +375,7 @@ function World:afterAutoLoot()
     pcall(function() player.ChestsToAutoLoot:Empty() end)
     local n = 0
     for _, c in ipairs(FindAllOf("CrabChest") or {}) do
-        if isRewardChest(c) and (c.SpawnedPickups:GetArrayNum() == 0 or #chestPickups(c) > 0) then
+        if isRewardChest(c) and not self:chestLock(c) and (c.SpawnedPickups:GetArrayNum() == 0 or #chestPickups(c) > 0) then
             local queued = false
             for _, job in ipairs(self.autoQueue) do if job.chest == c then queued = true end end
             if not queued then
@@ -727,12 +738,12 @@ function World:unblessPortals()
 end
 
 -- Death Wish takes the blessing's bonus Legendary chest away: once per cleared Death Wish island,
--- the first Legendary chest that shows up within BONUS_WATCH seconds of the clear is emptied for
--- nothing and hidden. It must NOT be destroyed: the game keeps its own list of the island's reward
--- chests (portals, auto-loot) and crashes on a destroyed one (seen in game, Dec 2026). Emptying is
--- what Looter Shooter does to every reward chest: the mod opens it and switches its items off.
+-- the first unopened Legendary chest that shows up within BONUS_WATCH seconds of the clear is
+-- locked: it can't be opened, and auto-loot (the game's and ours) skips it. It must NOT be
+-- destroyed: the game keeps its own list of the island's reward chests and crashed on a destroyed
+-- one; and emptying it didn't work: the game switched its items back on (both seen in game).
 local BONUS_WATCH = 15
-local BONUS_OPEN_WAIT = 5   -- seconds to wait for an opened chest's items to spawn
+local BONUS_LOCK = "Death Wish: no bonus Legendary chest"
 
 function World:takeBonusChest(state, now)
     if self.bonusDone then return end
@@ -742,12 +753,10 @@ function World:takeBonusChest(state, now)
         if valid(gs) then self.islandBlessing = tonumber(gs.Blessing) end
         return
     end
-    local c = self.bonusChest
-    if c then return self:emptyBonusChest(c, now) end
     self.bonusSince = self.bonusSince or now
     if now - self.bonusSince > BONUS_WATCH then
         self.bonusDone = true
-        self.log("Death Wish: no Legendary chest to take away on this island")
+        self.log("Death Wish: no Legendary chest to lock on this island")
         return
     end
     if self.islandBlessing ~= blessing.DEATH_WISH or not blessing.givesBonusChest(state.islandType) then
@@ -757,42 +766,23 @@ function World:takeBonusChest(state, now)
         return
     end
     local chests, names = {}, {}
-    for _, ch in ipairs(FindAllOf("CrabChest") or {}) do
-        if valid(ch) then
-            chests[#chests + 1] = ch
-            names[#names + 1] = ch:GetClass():GetFName():ToString()
+    for _, c in ipairs(FindAllOf("CrabChest") or {}) do
+        if valid(c) and c.SpawnedPickups:GetArrayNum() == 0 then   -- unopened
+            chests[#chests + 1] = c
+            names[#names + 1] = c:GetClass():GetFName():ToString()
         end
     end
     local i = blessing.bonusChest(names)
     if not i then return end
-    self.bonusChest, self.bonusAt = chests[i], now
-    self.log(string.format("Death Wish: taking the bonus Legendary chest away (%d chest(s) here: %s)", #names,
-        table.concat(names, ", ")))
+    self.lockedChests[chests[i]:GetAddress()] = { chest = chests[i], message = BONUS_LOCK }
+    self.bonusDone = true
+    self.log(string.format("Death Wish: bonus Legendary chest locked (unopened chests here: %s)", table.concat(names, ", ")))
 end
 
-function World:emptyBonusChest(c, now)
-    if not valid(c) then self.bonusDone = true return end
-    if c.SpawnedPickups:GetArrayNum() == 0 then
-        if not self.bonusOpened then
-            local player = self.gamestate.localPlayer()
-            if not player then return end
-            self:useAsMod(player, c)
-            self.bonusOpened = true
-        elseif now - self.bonusAt > BONUS_OPEN_WAIT then
-            self.bonusDone = true
-            self.log("Death Wish: the bonus chest's items never appeared")
-        end
-        return
-    end
-    local n = 0
-    for _, p in ipairs(chestPickups(c)) do
-        switchOff(p)
-        n = n + 1
-    end
-    pcall(function() c:SetActorHiddenInGame(true) end)
-    pcall(function() c:SetActorEnableCollision(false) end)
-    self.bonusDone = true
-    self.log(string.format("Death Wish: bonus Legendary chest emptied (%d item(s)) and hidden", n))
+function World:chestLock(chest)
+    local l = valid(chest) and self.lockedChests[chest:GetAddress()]
+    if l and valid(l.chest) then return l.message end
+    return nil
 end
 
 -- Death Wish: bless the portals as they appear (checked twice a second); put them back when off.
@@ -814,7 +804,8 @@ function World:tickBlessing(state, now)
                 self.log("couldn't take the bonus chest away: " .. tostring(err))
             end
         end
-    elseif next(self.blessed) then
+    elseif next(self.blessed) or next(self.lockedChests) then
+        self.lockedChests = {}
         local ok, err = pcall(self.unblessPortals, self)
         if not ok then self.log("couldn't put the portal blessings back: " .. tostring(err)) self.blessed = {} end
     end
@@ -825,7 +816,7 @@ function World:mapChanged()
     self.promptHidden = {}
     self.blessed = {}
     self.bonusDone, self.bonusSince, self.islandBlessing = false, nil, nil
-    self.bonusChest, self.bonusAt, self.bonusOpened = nil, nil, false
+    self.lockedChests = {}
     self.rocks = {}
     self.autoLootAt = nil
     self.autoQueue = {}

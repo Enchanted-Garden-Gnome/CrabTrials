@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.2 (2026-12-14)
+
+- **Fix: Death Wish** hid the bonus Legendary chest but left its items lying on the ground, free to
+  take. The bonus chest is now locked instead ("Can't open"); auto-loot skips it too.
+
 ## 1.2.1 (2026-12-14)
 
 - **Death Wish** is now ★★★★★: it takes away the bonus Legendary chest the blessing gives. One

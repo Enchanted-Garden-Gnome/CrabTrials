@@ -9,7 +9,7 @@
       shops and the ones that leave the run.
 
     The Death Wish challenge takes the blessing's bonus Legendary chest away again: after a Death
-    Wish island is cleared, one Legendary chest goes (a boss's own Legendary chest stays).
+    Wish island is cleared, one Legendary chest is locked (a boss's own Legendary chest stays open).
     givesBonusChest(islandType) -> bool: the game gives the bonus there (seen on Arena, Horde,
       Demolition, Elite and Boss; a Gauntlet, started and ended by hand, gives only its wave
       reward, the same with or without Death Wish).
