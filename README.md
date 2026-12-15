@@ -58,8 +58,9 @@ your records.
      at least once have a **green** name.
    - **The details** on the right: what the challenge does, its goal, and a chart with a row per
      difficulty (see below).
-   - **The Records tab:** a tile per challenge with the best medal you've won with it and how many
-     of your runs with it you won. Click a tile to open that challenge on the Challenges tab.
+   - **The Records tab:** a tile per challenge with the best medal you've won with it, its
+     difficulty and how many of your runs with it you won. Click a tile to open that challenge
+     on the Challenges tab.
    - **Sort button:** by difficulty (stars, easiest first), A-Z, or completed (the challenges
      you've beaten first). It sorts both tabs.
    - The footer shows how many challenges are on and how many you've beaten.

@@ -286,6 +286,7 @@ t.test("tabs: Challenges by default, Records shows a tile per challenge with its
     t.eq(#vm.tiles, 3)
     local function tile(id) for _, x in ipairs(vm.tiles) do if x.id == id then return x end end end
     t.eq(vm.tiles[1].id, "b", "tiles follow the sort (difficulty)")
+    t.eq({ tile("a").stars, tile("b").stars, tile("c").stars }, { 2, 1, 3 }, "difficulty")
     t.eq({ tile("a").name, tile("a").bestRank, tile("a").statsText }, { "Ninja", "Gold", "Won 1 of 5 runs" })
     t.eq({ tile("b").bestRank, tile("b").statsText }, { nil, "Won 0 of 1 run" })
     t.eq({ tile("c").bestRank, tile("c").statsText }, { nil, "Not tried yet" })

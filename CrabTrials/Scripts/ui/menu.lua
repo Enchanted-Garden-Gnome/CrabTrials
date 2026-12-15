@@ -2,7 +2,7 @@
     The Crab Trials menu, two tabs:
       Challenges - the challenge list (switches) and the selected challenge's details, with a chart
                    of its medals and stats per difficulty;
-      Records    - a grid of challenge tiles with the best medal won and the runs played.
+      Records    - a grid of challenge tiles with the best medal won, the difficulty and the runs played.
     Draws core/viewmodel.lua output.
 --]]
 local W = require("ui.widgets")
@@ -53,6 +53,28 @@ end
 ------------------------------------------------------------------------
 -- Building
 ------------------------------------------------------------------------
+
+-- A challenge's difficulty: up to 5 small gold diamonds (the game's font has no star glyph).
+-- Returns the box and the stars in it; setStars shows the first n.
+local function starRow(tree)
+    local box = W.new("HorizontalBox", tree, "Stars")
+    local stars = {}
+    for s = 1, 5 do
+        local img = W.new("Image", tree, "Star")
+        img:SetColorAndOpacity(T.star)
+        img:SetRenderTransformAngle(45)
+        -- the sized box is what's hidden: hiding only the image would leave its margins behind
+        stars[s] = W.sized(tree, 10, 10, img)
+        W.addH(box, stars[s], W.SIZE_AUTO, margin(3, 0, 3, 0))
+    end
+    return box, stars
+end
+
+local function setStars(stars, n)
+    for s, star in ipairs(stars) do
+        star:SetVisibility(s <= (n or 0) and W.Visibility.HitTestInvisible or W.Visibility.Collapsed)
+    end
+end
 
 function Menu:build()
     local gameInstance = W.owner()
@@ -155,16 +177,7 @@ function Menu:buildChallengesPage(tree, clickable, b)
         W.addH(line, W.sized(tree, 46, 22, switch), W.SIZE_AUTO, margin(0, 0, 12, 0))
         local name = W.label(tree, 15)
         W.addH(line, name.frame, W.SIZE_FILL)
-        -- difficulty: up to 5 small gold diamonds, right-aligned (the game's font has no star glyph)
-        local starBox = W.new("HorizontalBox", tree, "Stars")
-        local stars = {}
-        for s = 1, 5 do
-            local img = W.new("Image", tree, "Star")
-            img:SetColorAndOpacity(T.star)
-            img:SetRenderTransformAngle(45)
-            stars[s] = img
-            W.addH(starBox, W.sized(tree, 10, 10, img), W.SIZE_AUTO, margin(3, 0, 3, 0))
-        end
+        local starBox, stars = starRow(tree)   -- right-aligned
         W.addH(line, starBox, W.SIZE_AUTO, margin(8, 0, 2, 0))
         local frame = W.box(tree, C.clear, margin(10, 4), line)
         frame:SetVisibility(W.Visibility.Visible)
@@ -248,8 +261,8 @@ function Menu:buildChart(tree, b)
     return chart
 end
 
--- The Records tab: 4 x 4 tiles (best medal, name, runs) and a pager. A click on a tile opens that
--- challenge on the Challenges tab.
+-- The Records tab: 4 x 4 tiles (best medal, name, difficulty, runs) and a pager. A click on a
+-- tile opens that challenge on the Challenges tab.
 function Menu:buildRecordsPage(tree, clickable, b)
     local page = W.new("VerticalBox", tree, "RecordsPage")
     local grid = W.new("VerticalBox", tree, "Grid")
@@ -265,6 +278,8 @@ function Menu:buildRecordsPage(tree, clickable, b)
             name.text:SetJustification(W.JUSTIFY_CENTER)
             name.text:SetAutoWrapText(true)
             W.addV(tileBox, name.frame, margin(0, 0, 0, 4), W.HAlign.Fill)
+            local starBox, stars = starRow(tree)
+            W.addV(tileBox, starBox, margin(0, 2, 0, 6), W.HAlign.Center)
             local stats = W.label(tree, 11, T.dim)
             W.addV(tileBox, stats.frame, nil, W.HAlign.Center)
             local frame = W.box(tree, C.tile, margin(8, 8), tileBox)
@@ -272,7 +287,7 @@ function Menu:buildRecordsPage(tree, clickable, b)
             frame:SetVisibility(W.Visibility.Visible)
             W.addH(line, W.sized(tree, LAYOUT.tileWidth, LAYOUT.tileHeight, frame), W.SIZE_AUTO,
                 margin(0, 0, c < per and 10 or 0, 0))
-            b.tiles[i] = { frame = frame, medal = medal, name = name, stats = stats }
+            b.tiles[i] = { frame = frame, medal = medal, name = name, stars = stars, stats = stats }
             clickable(frame, function() self:clickTile(i) end)
         end
         W.addV(grid, line, margin(0, 0, 0, 10))
@@ -317,7 +332,7 @@ function Menu:refresh()
         if r then
             row.frame:SetVisibility(W.Visibility.Visible)
             W.setText(row.name, r.name)
-            for s, img in ipairs(row.stars) do img:SetVisibility(s <= (r.stars or 0) and W.Visibility.HitTestInvisible or W.Visibility.Collapsed) end
+            setStars(row.stars, r.stars)
             -- red: start requirement not met; grey: can't be switched on now; green: beaten
             local color = T.white
             if r.needs then color = T.warn
@@ -366,6 +381,7 @@ function Menu:refresh()
             tile.frame:SetVisibility(W.Visibility.Visible)
             W.setText(tile.name, tv.name)
             W.setColor(tile.name, tv.bestRank and T.green or T.dim)
+            setStars(tile.stars, tv.stars)
             W.setText(tile.stats, tv.statsText)
             if tv.bestRank then
                 W.setIcon(tile.medal, self.gamestate.medal(tv.bestRank))

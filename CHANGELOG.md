@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1 (2026-12-15)
+
+- The Records tab's tiles show each challenge's difficulty (its stars).
+- The stars in the challenge list line up on the right.
+
 ## 1.3.0 (2026-12-14)
 
 - **The Records tab is back** in the menu: a tile per challenge with its best medal and how many
