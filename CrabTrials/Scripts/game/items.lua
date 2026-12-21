@@ -34,14 +34,22 @@ local function validActors(className)
     return out
 end
 
+-- Can this item still be picked up? A taken item isn't always gone: one from the ground stays in
+-- the world for a while, only its counter says it was used (255 = salvaged; seen in game).
+function items.available(p)
+    if not p:IsValid() or p.bIsPickupDeactivated then return false end
+    local most = 1
+    pcall(function() most = math.max(1, tonumber(p.PickupInfo.MaxPickups) or 1) end)
+    return (tonumber(p.NumTimesPickedUp) or 0) < most
+end
+
 local WORLD = {
     chests = function() return validActors("CrabChest") end,
     pickupsOf = function(chest) return arrayItems(chest.SpawnedPickups) end,
     pickups = function() return validActors("CrabInteractPickup") end,
     id = function(actor) return actor:GetAddress() end,
     valid = function(chest) return chest:IsValid() end,
-    -- Taken items are destroyed (invalid) or deactivated; their data asset is checked by describe.
-    available = function(p) return p:IsValid() and not p.bIsPickupDeactivated end,
+    available = function(p) return items.available(p) end,
 }
 
 -- opts: { gamestate, rules (core/itemrules set), log, world (optional, for tests) }

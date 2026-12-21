@@ -1,12 +1,14 @@
 --[[
-    The Crab Trials menu, two tabs:
+    The Crab Trials menu, three tabs:
       Challenges - the challenge list (switches) and the selected challenge's details, with a chart
                    of its medals and stats per difficulty;
-      Records    - a grid of challenge tiles with the best medal won, the difficulty and the runs played.
+      Records    - a grid of challenge tiles with the best medal won, the difficulty and the runs played;
+      Settings   - the menu key, Grounded's unstuck key and the detailed log (core/settings.lua).
     Draws core/viewmodel.lua output.
 --]]
 local W = require("ui.widgets")
 local viewmodel = require("core.viewmodel")
+local settingsModule = require("core.settings")
 
 local C, T = W.COLORS, W.TEXT
 local margin = W.margin
@@ -23,6 +25,8 @@ local LAYOUT = {
     tileWidth = 222,
     tileHeight = 132,
     columns = 4,
+    settingRowHeight = 44,
+    settingValueWidth = 130,
 }
 
 -- Chart columns (core/viewmodel.lua chart row fields)
@@ -41,7 +45,8 @@ Menu.__index = Menu
 
 local menu = {}
 
--- opts: { session, challenges, records, config, gamestate, log }
+-- opts: { session, challenges, records, config, gamestate, log,
+--         settings (core/settings), onSettingsChanged (called after a setting changed), dataDir }
 function menu.new(opts)
     local self = setmetatable(opts, Menu)
     self.ui = viewmodel.new()
@@ -87,7 +92,7 @@ function Menu:build()
     local canvas = W.new("CanvasPanel", tree, "Canvas")
     tree.RootWidget = canvas
 
-    local b = { root = root, clickables = {}, rows = {}, chart = {}, tiles = {}, tabs = {} }
+    local b = { root = root, clickables = {}, rows = {}, chart = {}, tiles = {}, tabs = {}, settingRows = {} }
     local function clickable(widget, action) b.clickables[#b.clickables + 1] = { widget = widget, action = action } end
 
     local panel = W.box(tree, C.panel, margin(22, 18))
@@ -119,18 +124,19 @@ function Menu:build()
     b.sortButton = sortButton
     local close = W.button(tree, "Close  (" .. self.config.Hotkey .. ")", 13, C.button, margin(12, 5))
     W.addH(header, close.frame)
+    b.closeButton = close
     clickable(close.frame, function() self:setOpen(false) end)
     W.addV(main, header, margin(0, 0, 0, 12))
 
     -- Tabs: label box with a thin accent bar under the active one
     local tabRow = W.new("HorizontalBox", tree, "Tabs")
-    for i, spec in ipairs({ { "challenges", "Challenges" }, { "records", "Records" } }) do
+    for i, spec in ipairs({ { "challenges", "Challenges" }, { "records", "Records" }, { "settings", "Settings" } }) do
         local col = W.new("VerticalBox", tree, "TabCol")
         local button = W.button(tree, spec[2], 15, C.tab, margin(22, 7))
         W.addV(col, button.frame, nil, W.HAlign.Fill)
         local bar = W.box(tree, C.clear)
         W.addV(col, W.sized(tree, nil, 2, bar), nil, W.HAlign.Fill)
-        W.addH(tabRow, col, W.SIZE_AUTO, margin(0, 0, i == 1 and 6 or 0, 0), W.VAlign.Fill)
+        W.addH(tabRow, col, W.SIZE_AUTO, margin(0, 0, 6, 0), W.VAlign.Fill)
         b.tabs[i] = { id = spec[1], frame = button.frame, bar = bar }
         clickable(button.frame, function() viewmodel.setTab(self.ui, spec[1]) end)
     end
@@ -140,12 +146,18 @@ function Menu:build()
     local body = W.new("Overlay", tree, "Body")
     b.challengesPage = self:buildChallengesPage(tree, clickable, b)
     b.recordsPage = self:buildRecordsPage(tree, clickable, b)
-    for _, pageWidget in ipairs({ b.challengesPage, b.recordsPage }) do
+    b.settingsPage = self:buildSettingsPage(tree, clickable, b)
+    for _, pageWidget in ipairs({ b.challengesPage, b.recordsPage, b.settingsPage }) do
         local overlaySlot = body:AddChildToOverlay(pageWidget)
         overlaySlot:SetHorizontalAlignment(W.HAlign.Fill)
         overlaySlot:SetVerticalAlignment(W.VAlign.Fill)
     end
     W.addV(main, body):SetSize(W.SIZE_FILL)
+
+    -- Hosting other players: the rules apply to them too (takes no room otherwise)
+    b.warn = W.label(tree, 14, T.warn)
+    b.warn.text:SetAutoWrapText(true)
+    W.addV(main, b.warn.frame, margin(0, 8, 0, 0), W.HAlign.Fill)
 
     -- Footer
     local footer = W.new("HorizontalBox", tree, "Footer")
@@ -309,6 +321,37 @@ function Menu:buildRecordsPage(tree, clickable, b)
     return page
 end
 
+-- The Settings tab: a row per setting (name, then < value >) and a note on where things are saved.
+function Menu:buildSettingsPage(tree, clickable, b)
+    local page = W.new("VerticalBox", tree, "SettingsPage")
+    for i = 1, #settingsModule.OPTIONS do
+        local line = W.new("HorizontalBox", tree, "SettingLine")
+        local name = W.label(tree, 15)
+        W.addH(line, name.frame, W.SIZE_FILL, nil, W.VAlign.Center)
+        local prev = W.button(tree, "<", 13, C.button, margin(12, 4))
+        W.addH(line, prev.frame, W.SIZE_AUTO, nil, W.VAlign.Center)
+        local value = W.label(tree, 15, T.accent)
+        value.text:SetJustification(W.JUSTIFY_CENTER)
+        W.addH(line, W.sized(tree, LAYOUT.settingValueWidth, nil, value.frame), W.SIZE_AUTO, margin(8, 0), W.VAlign.Center)
+        local nextB = W.button(tree, ">", 13, C.button, margin(12, 4))
+        W.addH(line, nextB.frame, W.SIZE_AUTO, nil, W.VAlign.Center)
+        local frame = W.box(tree, C.clear, margin(12, 4), line)
+        frame:SetVisibility(W.Visibility.Visible)
+        W.addV(page, W.sized(tree, nil, LAYOUT.settingRowHeight, frame), margin(0, 0, 0, 4))
+        b.settingRows[i] = { frame = frame, name = name, value = value }
+        -- the buttons first, so a click on one changes the value instead of just selecting the row
+        clickable(prev.frame, function() self:changeSetting(i, -1) end)
+        clickable(nextB.frame, function() self:changeSetting(i, 1) end)
+        clickable(frame, function() self.ui.setting = i end)
+    end
+    b.settingsNote = W.label(tree, 13, T.dim)
+    b.settingsNote.text:SetAutoWrapText(true)
+    W.addV(page, b.settingsNote.frame, margin(12, 16, 12, 0), W.HAlign.Fill)
+    local filler = W.new("Spacer", tree, "SettingsFiller")
+    W.addV(page, filler):SetSize(W.SIZE_FILL)
+    return page
+end
+
 ------------------------------------------------------------------------
 -- Drawing
 ------------------------------------------------------------------------
@@ -316,7 +359,8 @@ end
 function Menu:refresh()
     local b = self.built
     if not (b and b.root:IsValid()) then return end
-    local vm = viewmodel.build(self.ui, self.session, self.challenges, self.records, self.config)
+    local vm = viewmodel.build(self.ui, self.session, self.challenges, self.records, self.config,
+        { settings = self.settings, dataDir = self.dataDir, players = self.gamestate.playerCount() })
     self.vm = vm
 
     for _, tab in ipairs(b.tabs) do
@@ -326,6 +370,10 @@ function Menu:refresh()
     end
     W.show(b.challengesPage, vm.tab == "challenges")
     W.show(b.recordsPage, vm.tab == "records")
+    W.show(b.settingsPage, vm.tab == "settings")
+    -- the sort only applies to the Challenges and Records tabs (Hidden keeps the header's layout)
+    b.sortButton.frame:SetVisibility(vm.tab == "settings" and W.Visibility.Hidden or W.Visibility.Visible)
+    W.setText(b.closeButton.label, "Close  (" .. tostring(self.config.Hotkey) .. ")")
 
     for i, row in ipairs(b.rows) do
         local r = vm.rows[i]
@@ -393,6 +441,20 @@ function Menu:refresh()
         end
     end
     W.setText(b.tilePage, vm.tilePageText)
+
+    for i, row in ipairs(b.settingRows) do
+        local s = vm.settings[i]
+        row.frame:SetVisibility(s and W.Visibility.Visible or W.Visibility.Collapsed)
+        if s then
+            W.setText(row.name, s.label)
+            W.setText(row.value, s.value)
+            row.frame:SetBrushColor(s.selected and C.rowSel or C.clear)
+        end
+    end
+    W.setText(b.settingsNote, vm.settingsNote)
+
+    W.setText(b.warn, vm.warnText or "")
+    W.show(b.warn.frame, vm.warnText ~= nil)
 
     W.setText(b.footerLeft, vm.footerText)
     W.setText(b.lockedLabel, vm.lockedText or "")
@@ -476,6 +538,13 @@ end
 
 function Menu:page(delta) viewmodel.page(self.ui, delta, #self.challenges) end
 
+function Menu:changeSetting(i, delta)
+    if not self.settings then return end
+    self.ui.setting = i
+    self.settings:cycle(i, delta)
+    if self.onSettingsChanged then self.onSettingsChanged() end
+end
+
 -- A left click while open: run the first hovered clickable.
 function Menu:click()
     if not self:isOpen() then return end
@@ -492,12 +561,16 @@ end
 function Menu:key(name)
     if not self:isOpen() then return end
     local n = #self.challenges
-    if name == "Up" then viewmodel.select(self.ui, -1, n)
-    elseif name == "Down" then viewmodel.select(self.ui, 1, n)
-    elseif name == "Left" then viewmodel.setTab(self.ui, "challenges")
-    elseif name == "Right" then viewmodel.setTab(self.ui, "records")
+    local onSettings = self.ui.tab == "settings"
+    if name == "Up" or name == "Down" then
+        local delta = name == "Up" and -1 or 1
+        if onSettings then viewmodel.selectSetting(self.ui, delta, #settingsModule.OPTIONS)
+        else viewmodel.select(self.ui, delta, n) end
+    elseif name == "Left" then viewmodel.stepTab(self.ui, -1)
+    elseif name == "Right" then viewmodel.stepTab(self.ui, 1)
     elseif name == "Space" or name == "Enter" then
-        if self.ui.tab ~= "records" then self:toggleSelected() end
+        if onSettings then self:changeSetting(self.ui.setting or 1, 1)
+        elseif self.ui.tab ~= "records" then self:toggleSelected() end
     elseif name == "PageUp" then self:page(-1)
     elseif name == "PageDown" then self:page(1)
     end

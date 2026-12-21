@@ -344,4 +344,73 @@ t.test("changing the sort keeps the tab", function()
     t.eq(build(env, ui).tab, "records")
 end)
 
+t.test("tabs: Left/Right step through Challenges, Records and Settings and stop at the ends", function()
+    local ui = viewmodel.new()
+    viewmodel.stepTab(ui, 1)
+    t.eq(ui.tab, "records")
+    viewmodel.stepTab(ui, 1)
+    t.eq(ui.tab, "settings")
+    viewmodel.stepTab(ui, 1)
+    t.eq(ui.tab, "settings")
+    viewmodel.stepTab(ui, -1) viewmodel.stepTab(ui, -1) viewmodel.stepTab(ui, -1)
+    t.eq(ui.tab, "challenges")
+end)
+
+t.test("settings tab: a row per setting with its value, the selected one marked", function()
+    local env = F.newSession()
+    local cfg = { Hotkey = "F5", LogState = false, Grounded = { UnstuckKey = "J" } }
+    local settings = require("core.settings").new(cfg, nil)
+    local ui = viewmodel.new()
+    viewmodel.setTab(ui, "settings")
+    viewmodel.selectSetting(ui, 1, #settings:rows())
+    local vm = viewmodel.build(ui, env.session, env.session.challenges, env.records, config,
+        { settings = settings, dataDir = "C:/saves/CrabTrials/" })
+    t.eq(vm.tab, "settings")
+    t.eq(#vm.settings, 3)
+    t.eq({ vm.settings[1].label, vm.settings[1].value, vm.settings[1].selected }, { "Menu key", "F5", false })
+    t.eq(vm.settings[2].selected, true)
+    t.eq(vm.settings[2].value, "J")
+    t.ok(vm.settingsNote:find("C:/saves/CrabTrials/", 1, true) ~= nil, "says where the records are")
+    -- the selection can't leave the list
+    viewmodel.selectSetting(ui, 5, 3)
+    t.eq(ui.setting, 3)
+    viewmodel.selectSetting(ui, -9, 3)
+    t.eq(ui.setting, 1)
+end)
+
+t.test("the hint follows the tab and the current menu key", function()
+    local env = F.newSession()
+    local cfg = setmetatable({ Hotkey = "F8" }, { __index = config })
+    local ui = viewmodel.new()
+    t.ok(viewmodel.build(ui, env.session, env.session.challenges, env.records, cfg).hint:find("F8 close", 1, true) ~= nil, "F8")
+    viewmodel.setTab(ui, "settings")
+    local hint = viewmodel.build(ui, env.session, env.session.challenges, env.records, cfg).hint
+    t.ok(hint:find("Space", 1, true) ~= nil and hint:find("change", 1, true) ~= nil, hint)
+end)
+
+t.test("other players in the game: a warning that the rules apply to them too", function()
+    local env = F.newSession()
+    local vm = viewmodel.build(viewmodel.new(), env.session, env.session.challenges, env.records, config, { players = 1 })
+    t.eq(vm.warnText, nil)
+    vm = viewmodel.build(viewmodel.new(), env.session, env.session.challenges, env.records, config, { players = 3 })
+    t.ok(vm.warnText ~= nil and vm.warnText:find("2 other players", 1, true) ~= nil, tostring(vm.warnText))
+    vm = viewmodel.build(viewmodel.new(), env.session, env.session.challenges, env.records, config, { players = 2 })
+    t.ok(vm.warnText:find("1 other player ", 1, true) ~= nil, vm.warnText)
+end)
+
+t.test("a challenge's describe() is used for its details when it has one", function()
+    local key = "J"
+    local env = F.newSession({ { id = "g", name = "G", scope = "whole_run", description = "Press J",
+        describe = function() return "Press " .. key end } })
+    t.eq(build(env, viewmodel.new()).detail.description, "Press J")
+    key = "K"
+    t.eq(build(env, viewmodel.new()).detail.description, "Press K")
+end)
+
+t.test("a describe() that fails falls back to the description", function()
+    local env = F.newSession({ { id = "g", name = "G", scope = "whole_run", description = "plain",
+        describe = function() error("boom") end } })
+    t.eq(build(env, viewmodel.new()).detail.description, "plain")
+end)
+
 return t.run()

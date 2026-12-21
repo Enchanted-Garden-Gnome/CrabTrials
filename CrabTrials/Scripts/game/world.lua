@@ -6,13 +6,14 @@
 
       CrabPlayerC:ServerInteract(target)   take item / buy shop item / open chest / use totem /
                                            enter portal -> item verdict or world lock
-      CrabPlayerC:ServerSalvage(pickup)    salvage -> locked items, Button-Masher
+      CrabPlayerC:ServerSalvage(pickup)    salvage -> locked items
       CrabPlayerC:ServerDropPickup(da,..)  drop -> Miser
       CrabPS:ServerIncrementNumInventorySlots(type, cost)  buy slot -> Specialist
-      CrabPlayerC:ServerAutoLoot()         the game loots already-open chests inside the call and
-                                           queues closed ones (ChestsToAutoLoot) for the next frame,
-                                           both past every hook. While item rules are on, the mod
-                                           hides open chests' items for the call, empties the queue,
+      CrabPlayerC:ServerAutoLoot()         the game loots already-open chests and your items on the
+                                           ground inside the call and queues closed chests
+                                           (ChestsToAutoLoot) for the next frame, all past every
+                                           hook. While item rules are on (or chests are locked), the
+                                           mod hides those items for the call, empties the queue,
                                            and runs the game's own choice itself (core/autoloot.lua)
                                            over only the items the challenges allow
     Also keeps health rocks unbreakable (Fragile / Iridia) and runs Button-Masher's auto-loot.
@@ -22,6 +23,7 @@ local itemrules = require("core.itemrules")
 local prompttext = require("core.prompttext")
 local autoloot = require("core.autoloot")
 local blessing = require("core.blessing")
+local itemsModule = require("game.items")
 
 local World = {}
 World.__index = World
@@ -54,7 +56,7 @@ function world.new(opts)
     self.blessed = {}        -- [portal address] = { portal, original blessing } (Death Wish)
     self.lockedChests = {}   -- [chest address] = { chest, message } (Death Wish's bonus chest)
     self.blessCheckAt = 0
-    self.autoLootAt = nil
+    self.autoLootSeen = {}   -- chests and items Button-Masher's auto-loot has handled (core/autoloot.lua due)
     self.trace = false
     return self
 end
@@ -117,7 +119,7 @@ function World:targetFacts(target)
 end
 
 local function available(p)
-    return valid(p) and not p.bIsPickupDeactivated
+    return p ~= nil and itemsModule.available(p)
 end
 
 -- What rules may look at on the current island. Each list is built only if a rule asks.
@@ -249,7 +251,7 @@ function World:onSalvage(pickupParam)
     if island == "Lobby" then return end
     local reason = nil
     local flag = self.worldRules:blocks("salvage")
-    if flag and island ~= "Shop" and not self.autoLooting then reason = flag end   -- Button-Masher: manual only
+    if flag and island ~= "Shop" and not self.autoLooting then reason = flag end   -- by hand only
     if not reason and not self.itemRules:isEmpty() then
         local verdict, who = self.items:verdictFor(pickup, island)
         if verdict == "locked" then reason = itemrules.message(verdict, who) end
@@ -298,6 +300,31 @@ local function chestPickups(c, skip)
     return list
 end
 
+-- Your items on the ground that auto-loot would take: free, still on offer, not in any chest. Items
+-- you dropped yourself and a Secret Chest's items have no owner; the game leaves those alone.
+function World:looseItems()
+    local pc = self.gamestate.localController()
+    local ps = pc and pc.PlayerState
+    if not valid(ps) then return {} end
+    local me, inChest, out = ps:GetAddress(), {}, {}
+    for _, c in ipairs(FindAllOf("CrabChest") or {}) do
+        if valid(c) then
+            c.SpawnedPickups:ForEach(function(_, e)
+                local p = e:get()
+                if valid(p) then inChest[p:GetAddress()] = true end
+            end)
+        end
+    end
+    for _, p in ipairs(FindAllOf("CrabInteractPickup") or {}) do
+        if available(p) and (tonumber(p.NumTimesPickedUp) or 0) == 0 and self:pickupCost(p) == 0
+            and not inChest[p:GetAddress()] then
+            local owner = p.PickupInfo.OwningPS
+            if valid(owner) and owner:GetAddress() == me then out[#out + 1] = p end
+        end
+    end
+    return out
+end
+
 -- The "emptychests" wish (Looter Shooter). Measured in the game: the portals come once every
 -- reward chest has been opened (taking the items isn't needed), and a salvage from far away does
 -- nothing. So the mod opens each reward chest itself and switches its items off, the way the game
@@ -323,13 +350,20 @@ function World:emptyRewardChests(player)
     return n
 end
 
+-- Does a challenge keep this chest shut, also for the mod's own auto-loot?
+function World:chestBlocked(chest)
+    return self:chestLock(chest) or self.worldRules:check(self:targetFacts(chest), self:view(), { auto = true })
+end
+
 function World:takingOver()
-    return self.island() ~= "Lobby" and not self.itemRules:isEmpty()
+    if self.island() == "Lobby" then return false end
+    return not self.itemRules:isEmpty()
+        or self.worldRules:check({ kind = "chest", cost = 0 }, self:view(), { auto = true }) ~= nil
 end
 
 -- Before the call: the game loots the first chest inside the call (open or closed) and queues the
 -- rest; it skips chests that cost something (measured). So for the call every reward chest gets a
--- price and open ones hide their items; both are put back right after (and by tick, as a safety net).
+-- price, and open ones and the ground hide their items; both are put back right after (and by tick, as a safety net).
 -- (bIsChestOpened is a packed bool UE4SS can't read or write, so it can't be used for this.)
 -- The game skips chests you can't AFFORD (it will buy one you can: seen with 388k crystals), so the
 -- price is the largest the int32 Cost field holds.
@@ -344,14 +378,18 @@ function World:beforeAutoLoot()
         end
     end
     if not self:takingOver() then return end
+    local function hide(list)
+        for _, p in ipairs(list) do
+            p.bIsPickupDeactivated = true
+            self.autoHidden[#self.autoHidden + 1] = p
+        end
+    end
+    hide(self:looseItems())
     for _, c in ipairs(FindAllOf("CrabChest") or {}) do
         if isRewardChest(c) and not self:chestLock(c) then   -- (a locked chest is priced above)
             self.autoPriced[#self.autoPriced + 1] = { chest = c, cost = c.Cost }
             c.Cost = CALL_PRICE
-            for _, p in ipairs(chestPickups(c)) do
-                p.bIsPickupDeactivated = true
-                self.autoHidden[#self.autoHidden + 1] = p
-            end
+            hide(chestPickups(c))
         end
     end
 end
@@ -375,7 +413,7 @@ function World:afterAutoLoot()
     pcall(function() player.ChestsToAutoLoot:Empty() end)
     local n = 0
     for _, c in ipairs(FindAllOf("CrabChest") or {}) do
-        if isRewardChest(c) and not self:chestLock(c) and (c.SpawnedPickups:GetArrayNum() == 0 or #chestPickups(c) > 0) then
+        if isRewardChest(c) and not self:chestBlocked(c) and (c.SpawnedPickups:GetArrayNum() == 0 or #chestPickups(c) > 0) then
             local queued = false
             for _, job in ipairs(self.autoQueue) do if job.chest == c then queued = true end end
             if not queued then
@@ -384,7 +422,16 @@ function World:afterAutoLoot()
             end
         end
     end
-    if n > 0 then self.log(string.format("auto-loot: handling %d chest(s) (item rules are on)", n)) end
+    local loose = #self:looseItems()
+    if loose > 0 then
+        local queued = false
+        for _, job in ipairs(self.autoQueue) do queued = queued or job.loose end
+        -- (its list of items is made anew at every step)
+        if not queued then self.autoQueue[#self.autoQueue + 1] = { loose = true, stage = "rest" } end
+    end
+    if n + loose > 0 then
+        self.log(string.format("auto-loot: handling %d chest(s) and %d item(s) on the ground (item rules are on)", n, loose))
+    end
 end
 
 -- What the inventory has room for: free slots per type and the names you own (they level up).
@@ -427,7 +474,7 @@ function World:runAutoQueue(now)
     local inv = nil   -- one inventory count shared by all chests this tick (same relic in two chests)
     for i = #self.autoQueue, 1, -1 do
         local job = self.autoQueue[i]
-        if not (player and valid(job.chest)) then
+        if not (player and (job.loose or valid(job.chest))) then
             job.done = true
         elseif now >= (job.nextAt or 0) then
             inv = inv or self:inventoryRoom()
@@ -435,6 +482,16 @@ function World:runAutoQueue(now)
         end
         if job.done then table.remove(self.autoQueue, i) end
     end
+end
+
+-- The items a job can still act on (skip: those it already tried).
+function World:jobPickups(job, skip)
+    if not job.loose then return chestPickups(job.chest, skip) end
+    local list = {}
+    for _, p in ipairs(job.items) do
+        if available(p) and not skip[p:GetAddress()] then list[#list + 1] = p end
+    end
+    return list
 end
 
 function World:runAutoJob(job, player, now, inv)
@@ -450,6 +507,7 @@ function World:runAutoJob(job, player, now, inv)
         return
     end
     job.tried = job.tried or {}
+    if job.loose then job.items = self:looseItems() end   -- once per step: searching the world is slow
     local island = self.island()
 
     -- 1. wait until the chest has finished spawning (Big Chests spawn items over several frames)
@@ -492,8 +550,8 @@ function World:runAutoJob(job, player, now, inv)
     local limit = job.stage == "pick" and 1 or 200
     local acted = 0
     while acted < limit do
-        local pickups, items = chestPickups(job.chest, job.tried), {}
-        if self.traceAuto then
+        local pickups, items = self:jobPickups(job, job.tried), {}
+        if self.traceAuto and job.chest then
             self.log(string.format("auto-loot trace: %s, %d candidates of %d", job.stage, #pickups,
                 job.chest.SpawnedPickups:GetArrayNum()))
         end
@@ -536,8 +594,8 @@ function World:runAutoJob(job, player, now, inv)
     end
     if job.stage == "rest" then
         -- big chests can keep spawning a while: stay on the chest until nothing new for 1.5 s
-        if acted > 0 then job.idleSince = now end
-        if now - (job.idleSince or now) < 1.5 then
+        if acted > 0 or not job.idleSince then job.idleSince = now end
+        if now - job.idleSince < 1.5 then
             job.nextAt = now + 0.25
             return
         end
@@ -818,7 +876,7 @@ function World:mapChanged()
     self.bonusDone, self.bonusSince, self.islandBlessing = false, nil, nil
     self.lockedChests = {}
     self.rocks = {}
-    self.autoLootAt = nil
+    self.autoLootSeen = {}
     self.autoQueue = {}
 end
 
@@ -880,23 +938,35 @@ function World:tick(state, now)
         end
     end
 
-    -- Button-Masher: once a (non-shop) island is cleared, auto-loot twice (chests spill quickly,
-    -- late reward chests get the second pass).
-    if self.worldRules:wants("autoloot") then
-        if state.matchState == "ClearedIsland" and state.islandType ~= "Shop" and self.lastMatch ~= "ClearedIsland" then
-            self.autoLootAt = { now + 1.5, now + 5.0 }
-        end
-        if self.autoLootAt and #self.autoLootAt > 0 and now >= self.autoLootAt[1] then
-            table.remove(self.autoLootAt, 1)
-            local player = self.gamestate.localPlayer()
-            if player then
-                local ok, err = pcall(function() player:ServerAutoLoot() end)
-                if ok then self.autoLoots = (self.autoLoots or 0) + 1 end
-                self.log(ok and "auto-loot (Button-Masher)" or ("auto-loot failed: " .. tostring(err)))
-            end
+    -- Button-Masher: once a (non-shop) island is cleared, auto-loot every reward chest and every item
+    -- of yours on the ground as soon as it's there. After tickBlessing, so Death Wish's bonus chest is already locked.
+    if self.worldRules:wants("autoloot") and state.matchState == "ClearedIsland" and state.islandType ~= "Shop" then
+        local ok, err = pcall(self.autoLootRewards, self, now)
+        if not ok and not self.autoLootErrorLogged then
+            self.autoLootErrorLogged = true
+            self.log("auto-loot failed: " .. tostring(err))
         end
     end
-    self.lastMatch = state.matchState
+end
+
+function World:autoLootRewards(now)
+    local player = self.gamestate.localPlayer()
+    if not player then return end
+    local chests = {}
+    for _, c in ipairs(FindAllOf("CrabChest") or {}) do
+        -- a chest a challenge locks (Looter Shooter, Death Wish's bonus one) isn't looted
+        if isRewardChest(c) and not self:chestBlocked(c) then
+            chests[#chests + 1] = { key = c:GetAddress(), unopened = c.SpawnedPickups:GetArrayNum() == 0,
+                offers = #chestPickups(c) > 0 }
+        end
+    end
+    local things, loose = { table.unpack(chests) }, self:looseItems()
+    for _, p in ipairs(loose) do things[#things + 1] = { key = p:GetAddress(), offers = true } end
+    if autoloot.due(self.autoLootSeen, things, now) then
+        player:ServerAutoLoot()
+        self.autoLoots = (self.autoLoots or 0) + 1
+        self.log(string.format("auto-loot (Button-Masher): %d chest(s), %d item(s) on the ground", #chests, #loose))
+    end
 end
 
 return world

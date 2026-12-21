@@ -1,20 +1,13 @@
--- Outside shops you can't pick up, salvage or open chests yourself; once an island is cleared the
--- mod runs the game's auto-loot for you (game/world.lua, "autoloot").
-local worldrules = require("core.worldrules")
-
+-- The moment an island is cleared, the mod runs the game's auto-loot for you (game/world.lua,
+-- "autoloot"): it picks from the reward chests and takes your items on the ground. Nothing is locked.
 return {
     id = "button_masher",
     name = "Button-Masher",
-    description = "Outside shops you can't pick up, salvage or open chests - auto-loot does it after each clear.",
+    description = "Reward chests and items on the ground are auto-looted the moment an island is cleared. Shops are left alone.",
     scope = "whole_run",
-    stars = 2,
+    stars = 1,
     activate = function(ctx)
-        local id, name = ctx.challenge.id, ctx.challenge.name
-        local message = name .. ": auto-loot collects everything when the island is cleared"
-        ctx.services.world:add(id, worldrules.lockKinds(message, { pickup = true, chest = true },
-            { exceptIslands = { Shop = true } }), { manualOnly = true })
-        ctx.services.world:block(id, "salvage", message)
-        ctx.services.world:want(id, "autoloot")
+        ctx.services.world:want(ctx.challenge.id, "autoloot")
     end,
     deactivate = function(ctx)
         ctx.services.world:remove(ctx.challenge.id)

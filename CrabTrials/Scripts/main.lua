@@ -2,7 +2,7 @@
     Crab Trials - a menu of challenges you switch on in the lobby, with a record of which
     ones you've beaten on which difficulty.
 
-    F5 opens / closes the menu (Hotkey in config.lua).
+    F5 opens / closes the menu (Hotkey in config.lua, or the menu's Settings tab).
     Add a challenge: put challenges/<name>.lua (or challenges/<name>/main.lua) in Scripts.
     See docs/adding-challenges.md and core/registry.lua for the format.
 --]]
@@ -32,19 +32,49 @@ local function modDir()
     return "ue4ss/Mods/CrabTrials/"
 end
 
-step = "data folder"
-local DATA_DIR = modDir() .. "data/"
-do
-    local existing = io.open(DATA_DIR .. ".keep", "rb")
+-- A folder we can write to (created if needed), or false.
+local function writableFolder(dir)
+    local existing = io.open(dir .. ".keep", "rb")
     if existing then
         existing:close()
-    else
-        local winPath = DATA_DIR:gsub("/", "\\"):gsub("\\$", "")
-        pcall(os.execute, 'mkdir "' .. winPath .. '" 2>nul')
-        local keep = io.open(DATA_DIR .. ".keep", "wb")
-        if keep then keep:close() else log("WARNING: can't write to " .. DATA_DIR .. " - records won't be saved") end
+        return true
+    end
+    local winPath = dir:gsub("/", "\\"):gsub("\\$", "")
+    pcall(os.execute, 'mkdir "' .. winPath .. '" 2>nul')
+    local keep = io.open(dir .. ".keep", "wb")
+    if keep then keep:close() return true end
+    return false
+end
+
+-- Records, the saved run and settings live in the game's save folder
+-- (%LOCALAPPDATA%/CrabChampions/Saved/CrabTrials/, core/datadir.lua), so replacing the mod folder
+-- to update it keeps them. The mod's own data/ folder (where versions before 1.4.0 kept them) is
+-- the fallback; its files are copied over once.
+step = "data folder"
+local datadir = require("core.datadir")
+local OLD_DATA_DIR = modDir() .. "data/"
+local DATA_DIR = datadir.saveFolder(os.getenv("LOCALAPPDATA"))
+if not (DATA_DIR and writableFolder(DATA_DIR)) then
+    if DATA_DIR then log("WARNING: can't write to " .. DATA_DIR .. " - keeping records in the mod's data folder") end
+    DATA_DIR = OLD_DATA_DIR
+    if not writableFolder(DATA_DIR) then log("WARNING: can't write to " .. DATA_DIR .. " - records won't be saved") end
+else
+    local copied = datadir.adopt(OLD_DATA_DIR, DATA_DIR, { "records", "run", "settings" })
+    if #copied > 0 then
+        log("copied " .. table.concat(copied, ", ") .. " from the mod's data folder to " .. DATA_DIR)
+        local note = io.open(OLD_DATA_DIR .. "RECORDS MOVED.txt", "wb")
+        if note then
+            note:write("Crab Trials 1.4.0 and later keep your records in\r\n" .. DATA_DIR:gsub("/", "\\")
+                .. "\r\n\r\nThey were copied there. This folder isn't used any more; you can delete it.\r\n")
+            note:close()
+        end
     end
 end
+log("records are saved in " .. DATA_DIR)
+
+local storeEarly = storeModule.new(DATA_DIR, log)
+-- Settings changed on the menu's Settings tab (core/settings.lua) override config.lua.
+local settings = require("core.settings").new(config, storeEarly:load("settings"))
 
 step = "load challenges"
 -- Every file in challenges/ is a challenge (game/challengefiles.lua). challenges/index.lua is the
@@ -67,7 +97,7 @@ else
     log("couldn't list the challenges folder (" .. tostring(notFound) .. ") - loading what challenges/index.lua names")
 end
 local challenges = registry.load(registry.order(listed, found), require, log)
-local store = storeModule.new(DATA_DIR, log)
+local store = storeEarly
 local records = recordsModule.new(store:load("records"), config.Medals)
 
 -- What a "Challenge complete" popup says under the name.
@@ -105,23 +135,28 @@ step = "controls"
 local controls = require("core.controls").new { clock = os.clock }
 local controlsGame = require("game.controls").new { input = keyInput, controls = controls, gamestate = gamestate,
     log = log, unstuckKey = config.Grounded.UnstuckKey }
-local unstuckKey = Key[config.Grounded.UnstuckKey]
-if unstuckKey then
-    RegisterKeyBind(unstuckKey, function()
-        ExecuteInGameThread(function()
-            local ok, err = pcall(function()
-                local text = require("core.controls").unstuckMessage(controls:pressUnstuck())
-                if text then
-                    pcall(gamestate.notify, text)
-                    log(text)
-                end
-                controlsGame:tick()
+-- Every key the unstuck key can be set to is bound once; only the current one does anything, so
+-- a change on the Settings tab works at once.
+for _, name in ipairs(settings:choices("unstuckKey")) do
+    local key = Key[name]
+    if key then
+        RegisterKeyBind(key, function()
+            ExecuteInGameThread(function()
+                if config.Grounded.UnstuckKey ~= name then return end
+                local ok, err = pcall(function()
+                    local text = require("core.controls").unstuckMessage(controls:pressUnstuck())
+                    if text then
+                        pcall(gamestate.notify, text)
+                        log(text)
+                    end
+                    controlsGame:tick()
+                end)
+                if not ok then log("error in unstuck key: " .. errText(err)) end
             end)
-            if not ok then log("error in unstuck key: " .. errText(err)) end
         end)
-    end)
-else
-    log("WARNING: config.Grounded.UnstuckKey " .. tostring(config.Grounded.UnstuckKey) .. " isn't a UE4SS key name")
+    else
+        log("WARNING: unstuck key " .. tostring(name) .. " isn't a UE4SS key name")
+    end
 end
 
 ------------------------------------------------------------------------
@@ -234,6 +269,17 @@ local menu = require("ui.menu").new {
     config = config,
     gamestate = gamestate,
     log = log,
+    settings = settings,
+    dataDir = datadir.shown(DATA_DIR, os.getenv("LOCALAPPDATA")),
+    onSettingsChanged = function()
+        local saved, err = store:save("settings", settings:data())
+        if not saved then log("couldn't save the settings: " .. tostring(err)) end
+        -- the unstuck key's check against the game's own keys runs again on the next tick
+        controlsGame.unstuckKey = config.Grounded.UnstuckKey
+        controlsGame.keysLearned = false
+        log(string.format("settings: menu key %s, unstuck key %s, detailed log %s", config.Hotkey,
+            config.Grounded.UnstuckKey, tostring(config.LogState)))
+    end,
 }
 
 step = "dev tools"
@@ -241,7 +287,7 @@ dev = require("game.devtools").new {
     modDir = modDir(), log = log, gamestate = gamestate, session = session, challenges = challenges, menu = menu,
     config = config, worldGame = worldGame, worldRules = worldRules, itemRules = itemRules, itemGate = itemGate,
     loadout = loadoutGame, blocklist = blocklist, player = playerGame, damageMeter = damageMeter, popups = popups,
-    popupItem = popupItem, startBlockedMessage = startBlockedMessage,
+    popupItem = popupItem, startBlockedMessage = startBlockedMessage, dataDir = DATA_DIR,
 }
 
 local lastStateText = nil
@@ -370,7 +416,17 @@ local function onGameThread(name, fn)
     end
 end
 
-RegisterKeyBind(Key[config.Hotkey] or Key.F5, onGameThread("hotkey", function() menu:toggle() end))
+-- Every key the menu key can be set to is bound once; only the current one opens the menu.
+for _, name in ipairs(settings:choices("menuKey")) do
+    local key = Key[name]
+    if key then
+        RegisterKeyBind(key, onGameThread("hotkey", function()
+            if config.Hotkey == name then menu:toggle() end
+        end))
+    else
+        log("WARNING: menu key " .. tostring(name) .. " isn't a UE4SS key name")
+    end
+end
 RegisterKeyBind(Key.LEFT_MOUSE_BUTTON, onGameThread("click", function() menu:click() end))
 local KEYS = {
     { Key.UP_ARROW, "Up" }, { Key.DOWN_ARROW, "Down" }, { Key.LEFT_ARROW, "Left" }, { Key.RIGHT_ARROW, "Right" },

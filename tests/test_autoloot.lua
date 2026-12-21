@@ -106,4 +106,39 @@ t.test("relics stop fitting at 10 (the game won't hand out an 11th)", function()
     t.eq({ autoloot.choose({ it("Ring Of Luck", "Relic", "Epic") }, none) }, { "salvage", 1 })
 end)
 
+-- When to run auto-loot for the player (Button-Masher): chests as { key, unopened, offers }
+local function chest(key, unopened, offers) return { key = key, unopened = unopened, offers = offers } end
+
+t.test("due: as soon as a chest is there, once per chest", function()
+    local seen = {}
+    t.eq(autoloot.due(seen, {}, 10), false, "nothing to loot yet")
+    t.eq(autoloot.due(seen, { chest("a", true) }, 10.25), true, "the first chest, at once")
+    t.eq(autoloot.due(seen, { chest("a", false, true) }, 10.5), false, "looted: what it left behind is the player's")
+    t.eq(autoloot.due(seen, { chest("a", false, false), chest("b", true) }, 12), true, "a late chest")
+    t.eq(autoloot.due(seen, { chest("a", false, false), chest("b", false, false) }, 30), false)
+end)
+
+t.test("due: a chest opened before the clear counts if it still has items, an empty one doesn't", function()
+    t.eq(autoloot.due({}, { chest("a", false, true) }, 1), true)
+    t.eq(autoloot.due({}, { chest("a", false, false) }, 1), false)
+end)
+
+t.test("due: something that's gone is forgotten (its address can be reused by a new item)", function()
+    local seen = {}
+    t.eq(autoloot.due(seen, { chest("a", false, true) }, 1), true)
+    t.eq(autoloot.due(seen, {}, 2), false)
+    t.eq(autoloot.due(seen, { chest("a", false, true) }, 3), true)
+end)
+
+t.test("due: a chest that stays shut is tried again every second, 5 times at most", function()
+    local seen, shut = {}, { chest("a", true) }
+    local calls = 0
+    for i = 0, 80 do if autoloot.due(seen, shut, i * 0.25) then calls = calls + 1 end end
+    t.eq(calls, 5)
+    seen = {}
+    t.eq(autoloot.due(seen, shut, 0), true)
+    t.eq(autoloot.due(seen, shut, 0.75), false)
+    t.eq(autoloot.due(seen, shut, 1), true)
+end)
+
 return t.run()

@@ -102,6 +102,15 @@ function gamestate.read(withModifiers)
     }
 end
 
+-- How many players are in the game (1 when playing alone).
+function gamestate.playerCount()
+    local gs = FindFirstOf("CrabGS")
+    if not (gs and gs:IsValid()) then return 1 end
+    local ok, n = pcall(function() return gs.PlayerArray:GetArrayNum() end)
+    n = ok and tonumber(n) or 1
+    return n > 0 and n or 1
+end
+
 function gamestate.timeTaken()
     local pc = gamestate.localController()
     local ok, t = pcall(function() return pc and pc.PlayerState and pc.PlayerState.TotalTimeTaken end)

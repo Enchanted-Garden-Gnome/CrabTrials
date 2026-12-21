@@ -6,8 +6,8 @@ Writes dist/CrabTrials-<version>.zip and dist/release-notes.md, and prints `vers
 (the GitHub workflow reads it). The version comes from CrabTrials/Scripts/version.lua, the notes
 from that version's section of CHANGELOG.md.
 
-The zip holds a ready-to-install CrabTrials/ folder (drop it into ue4ss/Mods/) plus README.md,
-LICENSE and CHANGELOG.md. Development-only scripts (the in-game self-test and the damage log)
+The zip holds one ready-to-install CrabTrials/ folder (drop it into ue4ss/Mods/), with README.md,
+LICENSE and CHANGELOG.md inside it, so unzipping straight into Mods/ leaves nothing else behind. Development-only scripts (the in-game self-test and the damage log)
 are left out; players never use them.
 """
 import pathlib
@@ -36,8 +36,10 @@ def release_notes(version: str) -> str:
     if not match:
         sys.exit(f"CHANGELOG.md has no '## {version}' section - add one before releasing")
     body = match.group(1).strip()
-    install = ("**Install:** needs UE4SS 4.0.0. Unzip, then copy the `CrabTrials` folder into "
-               "`Crab Champions/CrabChampions/Binaries/Win64/ue4ss/Mods/`. See the README for details.")
+    install = ("**Install:** needs UE4SS 4.0.0. Unzip into "
+               "`Crab Champions/CrabChampions/Binaries/Win64/ue4ss/Mods/`, so you get `Mods/CrabTrials/`. "
+               "To update, replace the whole `CrabTrials` folder: your records are kept in the game's save "
+               "folder. See the README for details.")
     return f"{body}\n\n{install}\n"
 
 
@@ -60,7 +62,7 @@ def main() -> None:
         for path, arcname in mod_files():
             zf.write(path, arcname)
         for name in EXTRA_FILES:
-            zf.write(ROOT / name, name)
+            zf.write(ROOT / name, f"CrabTrials/{name}")
     (DIST / "release-notes.md").write_text(notes, encoding="utf-8")
     print(f"version={version}")
 

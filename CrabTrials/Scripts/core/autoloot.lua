@@ -1,5 +1,7 @@
 --[[
     The game's auto-loot choice, measured in the game (Dec 2026, 14-island runs plus crafted chests).
+    It also loots every item on the ground that's yours (drops from enemies and rocks; not the ones
+    you dropped yourself): all that fit are taken, the rest is salvaged.
     For each reward chest (Secret Chests are skipped) auto-loot takes OR salvages exactly one item:
       1. An item "fits" if there's a free slot for its type, or you already own it (it levels up
          and needs no slot). Consumables always fit; relics fit unless you already have that relic or have 10.
@@ -17,6 +19,11 @@
       items: { { name, category, rarity }, ... } in chest order
       inv:   { owned = { [name] = true }, levels = { [name] = level }, free = { WeaponMod = n, AbilityMod = n, MeleeMod = n, Perk = n } }
       verdictOf(i) -> "allowed" | "salvage" | "locked"
+
+    due(seen, chests, now) -> whether to run auto-loot now (Button-Masher; called every tick after a clear)
+      seen:   what earlier calls noted, {} at first and for every new island
+      chests: { { key, unopened, offers }, ... } (offers: an open chest that still has items,
+              or an item on the ground)
 --]]
 local autoloot = {}
 
@@ -59,6 +66,26 @@ function autoloot.choose(items, inv, verdictOf)
     local salvage = best(items, function(i) return verdictOf(i) ~= "locked" end)
     if salvage then return "salvage", salvage end
     return nil, nil
+end
+
+-- Each chest (or item) is looted once, as soon as it's there; a chest that stays shut is tried again.
+local RETRY_SECONDS, MAX_TRIES = 1, 5
+
+function autoloot.due(seen, chests, now)
+    local due, here = false, {}
+    for _, c in ipairs(chests) do
+        here[c.key] = true
+        local s = seen[c.key]
+        if not s then
+            seen[c.key] = { tries = 1, at = now }
+            due = due or c.unopened or c.offers or false
+        elseif c.unopened and s.tries < MAX_TRIES and now - s.at >= RETRY_SECONDS then
+            s.tries, s.at = s.tries + 1, now
+            due = true
+        end
+    end
+    for key in pairs(seen) do if not here[key] then seen[key] = nil end end   -- a new item can reuse its address
+    return due
 end
 
 return autoloot

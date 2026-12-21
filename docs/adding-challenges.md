@@ -85,6 +85,7 @@ is skipped. The reason goes to `ue4ss/UE4SS.log`; search for `CrabTrials`.
 | `stars` | no | Difficulty, 1-5. |
 | `goal` | no | `{ island = 10 }` = complete by reaching island 10; leave out for "win the run". |
 | `activate(ctx)` / `deactivate(ctx)` | no | Switch the effect on / off. Always a pair. |
+| `describe()` | no | Returns the description each time it's shown, for text that follows a setting (Grounded names the current unstuck key). `description` is still required. |
 | `onIsland(ctx)` | no | Called while active whenever the island number changes (not for the run's first island). |
 | `onSwitch(ctx, on)` | no | The lobby switch was flipped. Return `false` to refuse switching on. Used to hand out items in the lobby. |
 | `loadout` | no | Required starting weapon / ability / melee (core/startloadout.lua). Gives the start requirement, the pickup lock and the Lady Luck conflict in one go. See section 6. |
@@ -209,14 +210,14 @@ first"). The part before the colon goes into the prompt: "CAN'T ENTER (SPIRITUAL
 - `world.crystals()`
 
 **`opts.manualOnly = true`** applies the rule only to what the player does by hand, not to the
-mod's own auto-loot. Button-Masher uses it.
+mod's own auto-loot.
 
 **Ready-made rules** (`local worldrules = require("core.worldrules")`)
 
 | Helper | Effect |
 |---|---|
 | `worldrules.portalPriority(msg, prefer)` | While a portal `prefer(p)` likes exists, the others are locked. |
-| `worldrules.holdPortals(msg, need)` | Portals stay locked while an item `need(item)` lies on the island. |
+| `worldrules.holdPortals(msg, need)` | Portals stay locked while an item `need(item)` lies on the island. A `%s` in `msg` becomes the items' names (`"Greedy: pick up %s first"`). |
 | `worldrules.totemsFirst(msg, except)` | Portals stay locked while an unused totem exists (`except = { Reroll = true }`). |
 | `worldrules.spendFirst(label)` | On shops, portals stay locked while you can afford a shop item or paid totem. The message is "`label`: you can still afford ... - spend it first". |
 | `worldrules.lockKinds(msg, kinds, opts)` | Locks whole kinds: `{ totem = true, chest = true, pickup = true }`. Use `opts.exceptIslands = { Shop = true }` to exempt islands. |
@@ -227,7 +228,7 @@ mod's own auto-loot. Button-Masher uses it.
 ```lua
 world:block(owner, action, message)   -- action: "drop", "slots" (buy slots) or "salvage"
 world:want(owner, wish)               -- wish: "rocks" (unbreakable health rocks),
-                                      -- "autoloot" (auto-loot after each cleared non-shop island),
+                                      -- "autoloot" (auto-loot chests and ground items once a non-shop island is cleared),
                                       -- "emptychests" (see below) or "deathwish" (every portal but
                                       -- shops gets the Death Wish blessing, in the lobby only New Run;
                                       -- the blessing's bonus Legendary chest is locked)
@@ -458,7 +459,7 @@ end)
 |---|---|
 | `Scripts/challenges/` | One file per challenge (all picked up automatically), plus `index.lua` (a fallback list if the folder can't be scanned). |
 | `Scripts/config.lua` | Settings: hotkey, damage types, per-challenge lists and limits, victory islands, medals. |
-| `Scripts/core/` | Pure logic, no game access, unit-tested: session (run lifecycle), registry, itemrules, worldrules, startloadout (the `loadout` field), gift (lobby gifts), assetpaths, autoloot, controls, rebind, blocklist, prompttext, mapchange, viewmodel (menu data), records and store. |
+| `Scripts/core/` | Pure logic, no game access, unit-tested: session (run lifecycle), registry, itemrules, worldrules, startloadout (the `loadout` field), gift (lobby gifts), assetpaths, autoloot, controls, rebind, blocklist, prompttext, mapchange, viewmodel (menu data), records, store, datadir (where records are saved) and settings (the Settings tab). |
 | `Scripts/game/` | Everything that touches the game: `world.lua` (hooks that cancel actions, prompts, auto-loot, rocks), `items.lua` (item facts and verdicts), `damage.lua`, `controls.lua` / `input.lua` (key bindings), `loadout.lua`, `player.lua`, `state.lua` (game state and enums). Development only: `devtools.lua` (reads the `debug_*.txt` flag files), `selftest.lua` (in-game tests), `damagelog.lua` (hit logging). |
 | `Scripts/ui/` | The F5 menu, popups and the Teflon bar (UMG widgets built from Lua). |
 | `Scripts/main.lua` | Wiring: builds every service, registers hooks, runs the game-thread tick. |
@@ -488,11 +489,11 @@ unit-testable. `game/` is kept thin, and anything it does in the game is checked
 
 **2. In the game (whenever game-side behaviour is involved)**
 - `bash tools/deploy.sh` copies the mod into
-  `…/Binaries/Win64/ue4ss/Mods/CrabTrials`. It keeps `data/`, where the records and the saved
-  run live.
+  `…/Binaries/Win64/ue4ss/Mods/CrabTrials`. The records, the saved run and the settings aren't in
+  that folder: they're in `%LOCALAPPDATA%/CrabChampions/Saved/CrabTrials/`.
 - Don't run a test while you're playing: `ingame_check.sh` refuses to start if the game is
   already running.
-- Back up `%LOCALAPPDATA%/CrabChampions/Saved/SaveGames` and the mod's `data/` before any test
+- Back up `%LOCALAPPDATA%/CrabChampions/Saved/SaveGames` and `…/Saved/CrabTrials` before any test
   that plays a run, and restore both afterwards. Tests change inventories, crystals and the
   saved run.
 - `game/selftest.lua` runs scripted tests in a real game when a flag file is in the mod folder.

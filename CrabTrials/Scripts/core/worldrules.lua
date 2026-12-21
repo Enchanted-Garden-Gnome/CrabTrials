@@ -22,8 +22,7 @@ function worldrules.new()
     return setmetatable({ list = {}, flags = {}, wanted = {} }, Rules)
 end
 
--- opts.manualOnly: the lock applies to what you do yourself, not to the mod's own auto-loot
--- (Button-Masher locks chests and items but has auto-loot collect them).
+-- opts.manualOnly: the lock applies to what you do yourself, not to the mod's own auto-loot.
 local preferOf = setmetatable({}, { __mode = "k" })   -- portalPriority rule -> its prefer function
 
 function Rules:add(owner, fn, opts)
@@ -124,12 +123,36 @@ function worldrules.portalPriority(message, prefer)
     return fn
 end
 
--- Every portal stays locked while an item matching need is lying on the island.
+-- "Mega Greed", "Mega Greed and Bribe", "Mega Greed, Bribe and 2 more" (each name once).
+local function nameList(items)
+    local names, seen = {}, {}
+    for _, item in ipairs(items) do
+        local name = type(item.name) == "string" and item.name ~= "" and item.name or nil
+        if name and not seen[name] then
+            seen[name] = true
+            names[#names + 1] = name
+        end
+    end
+    if #names == 0 then return "an item" end
+    if #names == 1 then return names[1] end
+    if #names == 2 then return names[1] .. " and " .. names[2] end
+    return string.format("%s, %s and %d more", names[1], names[2], #names - 2)
+end
+
+-- Every portal stays locked while an item matching need is lying on the island. A "%s" in the
+-- message is replaced by the names of those items ("Greedy: pick up %s first").
 function worldrules.holdPortals(message, need)
     return function(target, world)
         if target.kind ~= "portal" then return nil end
-        if any(world.groundItems(), need) then return message end
-        return nil
+        local found = {}
+        for _, item in ipairs(world.groundItems() or {}) do
+            local ok, yes = pcall(need, item)
+            if ok and yes then found[#found + 1] = item end
+        end
+        if #found == 0 then return nil end
+        if not message:find("%s", 1, true) then return message end
+        local text = message:gsub("%%s", (nameList(found):gsub("%%", "%%%%")))
+        return text
     end
 end
 

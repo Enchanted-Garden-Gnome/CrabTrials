@@ -7,8 +7,10 @@ viewmodel.ROWS = 15   -- challenge rows per page (fills the list down to the pag
 viewmodel.TILES = 16  -- record tiles per page (4 columns)
 
 function viewmodel.new()
-    return { tab = "challenges", selected = 1, listPage = 1, tilePage = 1, sort = "stars" }
+    return { tab = "challenges", selected = 1, listPage = 1, tilePage = 1, sort = "stars", setting = 1 }
 end
+
+viewmodel.TABS = { "challenges", "records", "settings" }
 
 -- Sort orders: by difficulty (stars, easiest first, ties A-Z) - the default -, A-Z (ties by stars),
 -- or completed first (beaten challenges, then the rest, each part by difficulty).
@@ -78,6 +80,18 @@ function viewmodel.setTab(ui, tab)
     ui.tab = tab
 end
 
+-- The next (delta 1) or previous (-1) tab; stops at the first and last.
+function viewmodel.stepTab(ui, delta)
+    local at = 1
+    for i, tab in ipairs(viewmodel.TABS) do if tab == ui.tab then at = i end end
+    ui.tab = viewmodel.TABS[clamp(at + delta, 1, #viewmodel.TABS)]
+end
+
+-- Settings tab: move the selection by delta among count settings.
+function viewmodel.selectSetting(ui, delta, count)
+    ui.setting = clamp((ui.setting or 1) + delta, 1, math.max(1, count))
+end
+
 -- A page forward / back: the list's on the Challenges tab, the tiles' on the Records tab.
 function viewmodel.page(ui, delta, count)
     if ui.tab == "records" then
@@ -99,6 +113,16 @@ function viewmodel.selectId(ui, challenges, id, records)
 end
 
 -- 2472 -> "41:12", 7509 -> "2:05:09"
+-- The text in a challenge's details: describe() when it has one (text that follows a setting),
+-- otherwise its description.
+local function describe(c)
+    if type(c.describe) == "function" then
+        local ok, text = pcall(c.describe)
+        if ok and type(text) == "string" then return text end
+    end
+    return c.description
+end
+
 local function clock(seconds)
     seconds = math.floor(seconds + 0.5)
     local h, m, s = seconds // 3600, (seconds % 3600) // 60, seconds % 60
@@ -145,7 +169,17 @@ function viewmodel.openTile(ui, challenges, records, id)
     ui.tab = "challenges"
 end
 
-function viewmodel.build(ui, session, challenges, records, config)
+-- HINTS: the key help line under the menu, per tab.
+local HINTS = {
+    challenges = "%s close  |  Click switch or Space to toggle  |  Up/Down select  |  Left/Right tab  |  PgUp/PgDn page",
+    records = "%s close  |  Click a tile to open it  |  Left/Right tab  |  PgUp/PgDn page",
+    settings = "%s close  |  Click < > or Space to change  |  Up/Down select  |  Left/Right tab",
+}
+
+-- extra (optional): { settings = core/settings object, dataDir = where records are saved,
+--   players = how many players are in the game }
+function viewmodel.build(ui, session, challenges, records, config, extra)
+    extra = extra or {}
     challenges = viewmodel.ordered(ui, challenges, records)
     local count = #challenges
     ui.tab = ui.tab or "challenges"
@@ -177,7 +211,7 @@ function viewmodel.build(ui, session, challenges, records, config)
         vm.detail = {
             name = c.name,
             scopeText = registry.scopeText(c),
-            description = c.description,
+            description = describe(c),
             goalText = registry.goalText(c),
             -- "Gangster: equip the Minigun ..." -> "equip the Minigun ..." (the name is the title)
             requirement = needs[c.id] and (needs[c.id]:gsub("^" .. c.name:gsub("%p", "%%%0") .. ":%s*", "")),
@@ -210,8 +244,26 @@ function viewmodel.build(ui, session, challenges, records, config)
         vm.lockedText = (info and info.restored) and "Locked during run - continued run's challenges"
             or "Locked during run"
     end
-    vm.hint = string.format("%s close  |  Click switch or Space to toggle  |  Up/Down select  |  Left/Right tab  |  PgUp/PgDn page",
-        (config and config.Hotkey) or "F5")
+    vm.hint = string.format(HINTS[vm.tab] or HINTS.challenges, (config and config.Hotkey) or "F5")
+
+    -- Settings tab
+    vm.settings = {}
+    if extra.settings then
+        local rows = extra.settings:rows()
+        ui.setting = clamp(ui.setting or 1, 1, math.max(1, #rows))
+        for i, r in ipairs(rows) do
+            vm.settings[i] = { key = r.key, label = r.label, value = r.value, selected = i == ui.setting }
+        end
+    end
+    vm.settingsNote = "Changes take effect at once and are saved." ..
+        (extra.dataDir and ("\nYour records and settings are saved in " .. extra.dataDir) or "")
+
+    -- Hosting other players: the rules would apply to them too.
+    local others = (tonumber(extra.players) or 1) - 1
+    if others > 0 then
+        vm.warnText = string.format("%d other player%s in this game: the challenges' rules apply to them too",
+            others, others == 1 and " is" or "s are")
+    end
     return vm
 end
 

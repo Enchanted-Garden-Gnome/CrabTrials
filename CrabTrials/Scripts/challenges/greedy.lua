@@ -19,7 +19,7 @@ return {
             ctx.challenge.name .. ": Greed and Economy portals first",
             function(p) return p.pool == "Greed" or p.pool == "Economy" end))
         ctx.services.world:add(ctx.challenge.id, worldrules.holdPortals(
-            ctx.challenge.name .. ": pick up the Greed / Economy items lying here first",
+            ctx.challenge.name .. ": pick up %s first",
             greedOrEconomy))
         ctx.services.items:addPriority(ctx.challenge.id, ctx.challenge.name .. ": Greed and Economy items first",
             greedOrEconomy)

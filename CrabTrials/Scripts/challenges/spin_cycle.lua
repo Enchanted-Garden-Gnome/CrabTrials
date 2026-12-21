@@ -40,7 +40,7 @@ return {
     activate = function(ctx)
         shots:forget()   -- the shots belong to the run now; switching off later mustn't take them
         ctx.services.world:add(ctx.challenge.id, worldrules.holdPortals(
-            ctx.challenge.name .. ": take the Spiral / Chaotic Shot lying here first",
+            ctx.challenge.name .. ": take %s first",
             function(i) return i.name == "Spiral Shot" or i.name == "Chaotic Shot" end))
         ctx.services.items:addPriority(ctx.challenge.id, ctx.challenge.name .. ": Spiral and Chaotic Shots first",
             function(i) return i.name == "Spiral Shot" or i.name == "Chaotic Shot" end)

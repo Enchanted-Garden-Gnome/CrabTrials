@@ -940,6 +940,511 @@ function Selftest:buildSteps()
         end, 60)
     end
 
+    -- Gallery (debug_selftest_gallery.txt): screenshots for the mod page. Logs "GALLERY SHOT <name>"
+    -- at each moment worth a picture; an outside script takes it. BFF Tony, Teflon and Rebind Hell
+    -- are switched on (the Teflon bar and the shuffled keys are on screen), island 1 is cleared and
+    -- the camera looks at an item in a reward chest: "CAN'T PICK UP (BFF TONY)".
+    if st.galleryTest then
+        local function lookAt(p, dist, pitch)
+            local l = p:K2_GetActorLocation()
+            st:pawn():K2_TeleportTo({ X = l.X - (dist or 250), Y = l.Y, Z = l.Z + 60 }, { Pitch = 0, Yaw = 0, Roll = 0 })
+            pcall(function() st.gamestate.localController():SetControlRotation({ Pitch = pitch or -25, Yaw = 0, Roll = 0 }) end)
+        end
+        step("gallery: switch on", function()
+            for _, id in ipairs({ "bff_tony", "teflon", "rebind_hell" }) do
+                st:check(st.session:setOn(id, true), id .. " switches on", "")
+            end
+            return 1
+        end)
+        step("gallery: start", function()
+            for _, p in ipairs(st:portals()) do
+                if p:GetFName():ToString():find("NewRun", 1, true) then st:pawn():ServerInteract(p) end
+            end
+            return 2
+        end)
+        step("gallery: island 1", function(state)
+            if not (state.island == 1 and state.matchState == "StartedIsland") then return { again = 1 } end
+            return 4
+        end, 90)
+        step("gallery: island shot", function()
+            st.log("GALLERY SHOT island")
+            return 4
+        end)
+        step("gallery: clear", function(state)
+            if state.matchState == "ClearedIsland" then return 3 end
+            for _, e in ipairs(FindAllOf("CrabEnemyC") or {}) do
+                if valid(e) and not e.bIsEliminated then st:hit(e, 10000000, "Unblockable") end
+            end
+            return { again = 0.75 }
+        end, 120)
+        step("gallery: open chest", function()
+            for _, c in ipairs(FindAllOf("CrabChest") or {}) do
+                if valid(c) and not c:GetClass():GetFName():ToString():find("Secret", 1, true) then st.data.chest = c break end
+            end
+            if not st.data.chest then st:result("SKIP", "gallery", "no chest") return { gotoEnd = true } end
+            st:teleportNear(st.data.chest)
+            st:pawn():ServerInteract(st.data.chest)
+            return 2.5
+        end)
+        step("gallery: look at an item", function()
+            st.data.chest.SpawnedPickups:ForEach(function(_, e) local p = e:get() if not st.data.item and valid(p) then st.data.item = p end end)
+            if not st.data.item then st:result("SKIP", "gallery", "no item") return { gotoEnd = true } end
+            lookAt(st.data.item)
+            return 2
+        end)
+        step("gallery: item shot", function()
+            lookAt(st.data.item)
+            st.log("GALLERY SHOT item")
+            return 4
+        end)
+        step("gallery: done", function()
+            for _, id in ipairs({ "bff_tony", "teflon", "rebind_hell" }) do st.session:setOn(id, false) end
+            return { gotoEnd = true }
+        end)
+    end
+
+    -- 1.4.0 checks (debug_selftest_polish.txt): in the lobby, a setting changed through the menu is
+    -- applied and saved, and nobody else is in the game; then a run with Iridia's Hell, whose locked
+    -- reward chests are emptied so the portals open.
+    if st.polishTest then
+        step("polish: settings", function()
+            local menu, config = st.menu, require("config")
+            local settingsMod = require("core.settings")
+            local i
+            for n, opt in ipairs(settingsMod.OPTIONS) do if opt.key == "unstuckKey" then i = n end end
+            local before = config.Grounded.UnstuckKey
+            menu:changeSetting(i, 1)
+            local after = config.Grounded.UnstuckKey
+            st:check(after ~= before, "the Settings tab changes Grounded's unstuck key", before .. " -> " .. tostring(after))
+            local saved = require("core.store").new(st.dataDir):load("settings") or {}
+            st:check(saved.unstuckKey == after, "and saves it", "saved: " .. tostring(saved.unstuckKey))
+            local grounded
+            for _, c in ipairs(st.challenges or {}) do if c.id == "grounded" then grounded = c end end
+            st:check(grounded and grounded.describe():find("Press " .. after, 1, true) ~= nil,
+                "Grounded's description names the new key", grounded and grounded.describe() or "no Grounded")
+            menu:changeSetting(i, -1)
+            saved = require("core.store").new(st.dataDir):load("settings") or {}
+            st:check(config.Grounded.UnstuckKey == before and saved.unstuckKey == nil, "and back to the default, nothing saved",
+                tostring(config.Grounded.UnstuckKey))
+            st:check(st.gamestate.playerCount() == 1, "one player in the game", tostring(st.gamestate.playerCount()))
+            menu:setOpen(true)
+            menu:refresh()
+            st:check(menu.vm and menu.vm.warnText == nil, "so no multiplayer warning", tostring(menu.vm and menu.vm.warnText))
+            menu:setOpen(false)
+            st:check(st.dataDir:find("CrabChampions/Saved/CrabTrials/", 1, true) ~= nil, "records are in the save folder", st.dataDir)
+            return 1
+        end)
+        step("polish: Iridia's Hell on", function()
+            st:check(st.session:setOn("iridias_hell", true), "Iridia's Hell switches on", "")
+            for _, p in ipairs(st:portals()) do
+                if p:GetFName():ToString():find("NewRun", 1, true) then st:pawn():ServerInteract(p) end
+            end
+            return 2
+        end)
+        step("polish: island 1", function(state)
+            if not (state.island == 1 and state.matchState == "StartedIsland") then return { again = 1 } end
+            st.data.inv = st:inventoryCount()
+            st.log("selftest: polish island 1 is " .. state.islandType)
+            return 2
+        end, 90)
+        step("polish: clear island 1", function(state)
+            if state.matchState == "ClearedIsland" then st.data.t = 0 return 0 end
+            for _, e in ipairs(FindAllOf("CrabEnemyC") or {}) do
+                if valid(e) and not e.bIsEliminated then st:hit(e, 10000000, "Unblockable") end
+            end
+            return { again = 0.75 }
+        end, 120)
+        step("polish: portals", function()
+            local d = st.data
+            d.t = d.t + 0.5
+            if #st:portals() == 0 and d.t < 20 then return { again = 0.5 } end
+            st:check(#st:portals() > 0, "Iridia's Hell: the portals open after the clear", string.format("after %.1f s", d.t))
+            st:check(st:inventoryCount() == d.inv, "and nothing was taken", string.format("items %d -> %d", d.inv, st:inventoryCount()))
+            st.session:setOn("iridias_hell", false)
+            return { gotoEnd = true }
+        end, 40)
+    end
+
+    -- Button-Masher (debug_selftest_masher.txt): island 1 as it is; island 2 with an item rule (the
+    -- mod loots the chests itself) and Death Wish (its bonus chest must stay shut).
+    if st.masherTest then
+        local wg = st.worldGame
+        local function chests()
+            local shut, locked, names = 0, 0, {}
+            for _, c in ipairs(FindAllOf("CrabChest") or {}) do
+                if valid(c) then
+                    local items = c.SpawnedPickups:GetArrayNum()
+                    local lock = wg:chestLock(c) ~= nil
+                    if lock then locked = locked + 1 elseif items == 0 then shut = shut + 1 end
+                    names[#names + 1] = string.format("%s (%d items%s)", c:GetClass():GetFName():ToString(), items,
+                        lock and ", locked" or "")
+                end
+            end
+            return shut, locked, table.concat(names, ", ")
+        end
+        step("masher: switch on", function()
+            -- note when the clear is first seen, when the first chest is there and when auto-loot runs
+            local tick = wg.tick
+            wg.tick = function(this, state, now)
+                local d = st.data
+                if state.matchState == "ClearedIsland" and d.watch == state.island then
+                    d.clearedAt = d.clearedAt or now
+                    if not d.chestAt and #(FindAllOf("CrabChest") or {}) > 0 then d.chestAt = now end
+                end
+                local before = this.autoLoots or 0
+                tick(this, state, now)
+                if (this.autoLoots or 0) > before then
+                    d.lootAt = d.lootAt or now
+                    d.loots = (d.loots or 0) + 1
+                end
+            end
+            st:check(st.session:setOn("button_masher", true), "Button-Masher switches on", "")
+            for _, p in ipairs(st:portals()) do
+                if p:GetFName():ToString():find("NewRun", 1, true) then st:pawn():ServerInteract(p) end
+            end
+            return 2
+        end)
+        for island = 1, 2 do
+            local at = "island " .. island .. ": "
+            step("masher: wait for island " .. island, function(state)
+                if state.island < island and state.matchState ~= "PortalCountdown" then
+                    for _, p in ipairs(st:portals()) do
+                        if island > 1 and wg:portalFacts(p).dest ~= "Shop" then
+                            st:teleportNear(p)
+                            pcall(function() p.IslandType = 4 end)   -- an Arena, whatever was on offer
+                            st:pawn():ServerInteract(p)
+                            break
+                        end
+                    end
+                end
+                if not (state.island == island and state.matchState == "StartedIsland") then return { again = 1 } end
+                local d = st.data
+                d.watch, d.clearedAt, d.chestAt, d.lootAt, d.portalsAt, d.loots, d.t = island, nil, nil, nil, nil, 0, 0
+                d.inv, d.salv = st:inventoryCount(), st:ps().NumTimesSalvaged
+                st.log("selftest: masher " .. at .. state.islandType)
+                return 2
+            end, 90)
+            step("masher: clear island " .. island, function(state)
+                if state.matchState == "ClearedIsland" then return 0 end
+                for _, e in ipairs(FindAllOf("CrabEnemyC") or {}) do
+                    if valid(e) and not e.bIsEliminated then st:hit(e, 10000000, "Unblockable") end
+                end
+                return { again = 0.75 }
+            end, 120)
+            step("masher: result of island " .. island, function()
+                local d = st.data
+                d.t = d.t + 0.5
+                if #st:portals() == 0 and d.t < 20 then return { again = 0.5 } end
+                d.portalsAt = d.portalsAt or d.t
+                if d.t < d.portalsAt + 4 then return { again = 0.5 } end   -- the looting itself takes a moment
+                local shut, locked, names = chests()
+                local function since(a) return a and d.clearedAt and string.format("%.2f s", a - d.clearedAt) or "never" end
+                st.log(string.format("selftest: masher %sfirst chest after %s, auto-loot after %s (%d call(s)), portals after about %.1f s; chests: %s",
+                    at, since(d.chestAt), since(d.lootAt), d.loots, d.portalsAt, names))
+                st:check(d.lootAt and d.chestAt and d.lootAt - d.chestAt < 0.1, at .. "auto-loot runs as soon as a chest is there",
+                    string.format("chest after %s, auto-loot after %s", since(d.chestAt), since(d.lootAt)))
+                st:check(shut == 0, at .. "every reward chest is opened", names)
+                st:check(#st:portals() > 0, at .. "the portals open", "after about " .. d.portalsAt .. " s")
+                st:check(st:inventoryCount() ~= d.inv or st:ps().NumTimesSalvaged ~= d.salv, at .. "something was taken or salvaged",
+                    string.format("items %d -> %d, salvaged %s -> %s", d.inv, st:inventoryCount(), tostring(d.salv), tostring(st:ps().NumTimesSalvaged)))
+                if island == 1 then
+                    st.itemRules:add(OWNER, "Selftest", function(i) if i.category == "Perk" then return "salvage", "no perks" end end)
+                    st.worldRules:want(OWNER, "deathwish")
+                    return 1.5
+                end
+                st:check(locked == 1, at .. "Death Wish's bonus chest is locked and still shut", names)
+                st:clearRules()
+                st.session:setOn("button_masher", false)
+                return { gotoEnd = true }
+            end, 40)
+        end
+    end
+
+    -- Button-Masher, long (debug_selftest_mashlong.txt): nine islands, nothing but the challenge on;
+    -- logs every chest's items and the inventory for 5 s after each clear. Even islands get the
+    -- game's own Death Wish blessing (without the challenge: the bonus chest is a normal one).
+    if st.masherLong then
+        local LAST = 9
+        local function inv()
+            local ps, out = st:ps(), {}
+            for _, sp in ipairs({ { "WeaponMods", "WeaponModDA" }, { "AbilityMods", "AbilityModDA" }, { "MeleeMods", "MeleeModDA" },
+                { "Perks", "PerkDA" }, { "Relics", "RelicDA" } }) do
+                local arr = ps[sp[1]]
+                for i = 1, #arr do
+                    pcall(function() out[arr[i][sp[2]].Name:ToString()] = tonumber(arr[i].InventoryInfo.Level) or 0 end)
+                end
+            end
+            return out, tonumber(ps.NumTimesSalvaged) or 0
+        end
+        local function gained(a, b)
+            local n, names = 0, {}
+            for name, level in pairs(b) do
+                local more = level - (a[name] or 0)
+                if not a[name] then more = math.max(1, more) end
+                if more > 0 then n = n + 1 names[#names + 1] = name .. (a[name] and " (level up)" or "") end
+            end
+            return n, table.concat(names, ", ")
+        end
+        local function chestState()
+            local out, n, shut, offering = {}, 0, 0, 0
+            for _, c in ipairs(FindAllOf("CrabChest") or {}) do
+                if valid(c) then
+                    local items, on = {}, 0
+                    c.SpawnedPickups:ForEach(function(_, e)
+                        local p = e:get()
+                        if valid(p) then
+                            local f = st.items:factsFor(p, "Arena") or {}
+                            if not p.bIsPickupDeactivated then on = on + 1 end
+                            items[#items + 1] = string.format("%s/%s %s p%s", tostring(f.name), tostring(f.rarity),
+                                p.bIsPickupDeactivated and "off" or "ON", tostring(p.NumTimesPickedUp))
+                        end
+                    end)
+                    local name = c:GetClass():GetFName():ToString()
+                    if not name:find("Secret", 1, true) and (tonumber(c.Cost) or 0) == 0 then
+                        n = n + 1
+                        if #items == 0 then shut = shut + 1 elseif on > 0 then offering = offering + 1 end
+                    end
+                    out[#out + 1] = string.format("%s cost %s [%s]", name, tostring(c.Cost), table.concat(items, "; "))
+                end
+            end
+            return table.concat(out, " || "), n, shut, offering
+        end
+        step("mashlong: start", function()
+            st.session:setOn("button_masher", true)
+            for _, p in ipairs(st:portals()) do
+                if p:GetFName():ToString():find("NewRun", 1, true) then st:pawn():ServerInteract(p) end
+            end
+            st.data.last = 0
+            return 2
+        end)
+        step("mashlong: island", function(state)
+            if state.island <= st.data.last or not (state.matchState == "StartedIsland" or state.islandType == "Shop") then
+                return { again = 0.5 }
+            end
+            st.data.last, st.data.t = state.island, 0
+            local b = "?"
+            pcall(function() b = tostring(FindFirstOf("CrabGS").Blessing) end)
+            st.log(string.format("mashlong: ==== island %d %s, blessing %s", state.island, state.islandType, b))
+            return 1
+        end, 90)
+        step("mashlong: clear", function(state)
+            if state.islandType == "Shop" then return 2 end
+            if state.matchState == "ClearedIsland" then
+                st.data.inv, st.data.salv = inv()
+                st.data.before = st.worldGame.autoLoots or 0
+                return 0
+            end
+            for _, cls in ipairs({ "CrabEnemyC", state.islandType == "Demolition" and "CrabDestructible" or nil }) do
+                for _, e in ipairs(FindAllOf(cls) or {}) do
+                    if valid(e) and not e.bIsEliminated and not st.worldGame:isA(e, "CrabChest")
+                        and not e:GetClass():GetFName():ToString():find("HealthRock", 1, true) then
+                        st:hit(e, 10000000, "Unblockable")
+                    end
+                end
+            end
+            return { again = 0.25 }
+        end, 120)
+        step("mashlong: watch", function(state)
+            if state.islandType == "Shop" then return 0 end
+            local d = st.data
+            local text, n, shut, offering = chestState()
+            if text ~= d.lastText then
+                d.lastText = text
+                local now, salv = inv()
+                local _, names = gained(d.inv, now)
+                st.log(string.format("mashlong: +%.2f s, %d portal(s), got: %s; salvaged %d; %s", d.t, #st:portals(), names, salv - d.salv, text))
+            end
+            d.t = d.t + 0.25
+            if d.t < 5 then return { again = 0.25 } end
+            local now, salv = inv()
+            local count, names = gained(d.inv, now)
+            st:check(n > 0 and shut == 0 and offering == 0 and count + salv - d.salv >= 1,
+                string.format("island %d %s: all chests looted", state.island, state.islandType),
+                string.format("%d chest(s), %d shut, %d still offering items, %d call(s); got %s, salvaged %d", n, shut, offering,
+                    (st.worldGame.autoLoots or 0) - d.before, names, salv - d.salv))
+            return 0
+        end, 30)
+        step("mashlong: next", function(state)
+            if state.island >= LAST then return { gotoEnd = true } end
+            if state.matchState ~= "PortalCountdown" and state.island == st.data.last then
+                local pick
+                for _, p in ipairs(st:portals()) do
+                    local dest = st.worldGame:portalFacts(p).dest
+                    if not pick or (dest ~= "Parkour" and dest ~= "Gauntlet" and dest ~= "Shop") then pick = p end
+                end
+                if pick then
+                    if state.island % 2 == 1 then
+                        pick.PortalInfo.Blessing = require("core.blessing").DEATH_WISH
+                        pcall(function() pick:OnRep_PortalInfo() end)
+                    end
+                    st:teleportNear(pick)
+                    st:pawn():ServerInteract(pick)
+                end
+                return { again = 2 }
+            end
+            return { jump = "mashlong: island" }
+        end, 60)
+    end
+
+    -- Loose items (debug_selftest_loose.txt): Rare Treasure at level 250 makes enemies drop items.
+    -- Auto-loot takes every item that's yours, also from the ground. Island 1: the game's own
+    -- auto-loot (control); 2: the same with one kind of item locked (the kind of the first drop);
+    -- 3: Button-Masher; 4: Button-Masher with one kind salvage-only. Islands 2-4 are Hordes.
+    if st.looseTest then
+        -- (a taken or salvaged item can stay in the world for a while: NumTimesPickedUp tells)
+        local function loose(used)
+            local inChest, out = {}, {}
+            for _, c in ipairs(FindAllOf("CrabChest") or {}) do
+                if valid(c) then
+                    c.SpawnedPickups:ForEach(function(_, e) local p = e:get() if valid(p) then inChest[p:GetAddress()] = true end end)
+                end
+            end
+            for _, p in ipairs(FindAllOf("CrabInteractPickup") or {}) do
+                local times = valid(p) and tonumber(p.NumTimesPickedUp) or 0
+                if valid(p) and not p.bIsPickupDeactivated and (tonumber(p.PickupInfo.Cost) or 0) == 0 and not inChest[p:GetAddress()]
+                    and (times > 0) == (used == true) then
+                    local f = st.items:factsFor(p, "Arena") or {}
+                    local owner = p.PickupInfo.OwningPS
+                    out[#out + 1] = { name = tostring(f.name), category = tostring(f.category), actor = p,
+                        mine = valid(owner) and owner:GetAddress() == st:ps():GetAddress(), misc = p.PickupInfo.MiscPickupType, times = times }
+                end
+            end
+            return out
+        end
+        local function text(list)
+            local out = {}
+            for _, i in ipairs(list) do
+                out[#out + 1] = string.format("%s/%s %s p%d", i.name, i.category, i.mine and "mine" or "NOT MINE", i.times)
+            end
+            return #list .. ": " .. table.concat(out, ", ")
+        end
+        local function count(list, category)
+            local n = 0
+            for _, i in ipairs(list) do if i.mine and (not category or i.category == category) then n = n + 1 end end
+            return n
+        end
+        -- used items of the restricted kind: how many were taken, how many salvaged
+        local function usedOfKind()
+            local taken, salvaged = 0, 0
+            for _, i in ipairs(loose(true)) do
+                if i.mine and i.category == st.data.kind then
+                    if i.times == 255 then salvaged = salvaged + 1 else taken = taken + 1 end
+                end
+            end
+            return taken, salvaged
+        end
+        step("loose: new run", function()
+            for _, p in ipairs(st:portals()) do
+                if p:GetFName():ToString():find("NewRun", 1, true) then st:pawn():ServerInteract(p) end
+            end
+            return 2
+        end)
+        for island = 1, 4 do
+            local at = "loose island " .. island .. ": "
+            step("loose: island " .. island, function(state)
+                if state.island < island and state.matchState ~= "PortalCountdown" then
+                    for _, p in ipairs(st:portals()) do
+                        local dest = st.worldGame:portalFacts(p).dest
+                        if island > 1 and dest ~= "Shop" and dest ~= "Parkour" and dest ~= "Gauntlet" then
+                            st:teleportNear(p)
+                            p.IslandType = 5   -- ECrabIslandType::Horde
+                            st:pawn():ServerInteract(p)
+                            break
+                        end
+                    end
+                end
+                if not (state.island == island and state.matchState == "StartedIsland") then return { again = 2 } end
+                st.data.kind, st.data.peak = nil, 0
+                if island == 1 then
+                    st.loadout:givePerk("Rare Treasure")
+                    local ps = st:ps()
+                    for j = 1, #ps.Perks do ps.Perks[j].InventoryInfo.Level = 250 end
+                end
+                if island == 2 or island == 4 then
+                    local verdict = island == 2 and "locked" or "salvage"
+                    st.itemRules:add(OWNER, "Selftest", function(i) if i.category == st.data.kind then return verdict, "not this kind" end end)
+                end
+                if island >= 3 then st.worldRules:want(OWNER, "autoloot") end
+                return 2
+            end, 90)
+            step("loose: clear " .. island, function(state)
+                if state.matchState == "ClearedIsland" then
+                    st.data.t = 0
+                    return island <= 2 and 3 or 0   -- (the reward chests come about a second later)
+                end
+                local n = 0
+                for _, e in ipairs(FindAllOf("CrabEnemyC") or {}) do
+                    if valid(e) and not e.bIsEliminated and n < 2 then n = n + 1 st:hit(e, 10000000, "Unblockable") end
+                end
+                local l = loose()
+                st.data.peak = math.max(st.data.peak, count(l))
+                for _, i in ipairs(l) do
+                    if i.mine and i.category ~= "Consumable" then st.data.kind = st.data.kind or i.category end
+                end
+                return { again = 0.5 }
+            end, 120)
+            if island <= 2 then
+                step("loose: the game's auto-loot " .. island, function()
+                    local l = loose()
+                    st.log("selftest: " .. at .. "before auto-loot " .. text(l))
+                    st.data.mine, st.data.ofKind = count(l), count(l, st.data.kind)
+                    st:pawn():ServerAutoLoot()
+                    return 6
+                end)
+                step("loose: after " .. island, function()
+                    local l = loose()
+                    st.log("selftest: " .. at .. "after auto-loot " .. text(l))
+                    st.log("selftest: " .. at .. "used but still in the world " .. text(loose(true)))
+                    if island == 1 then
+                        st:check(st.data.mine > 0 and count(l) == 0, at .. "the game's auto-loot takes loose items (control)",
+                            string.format("yours lying around: %d -> %d", st.data.mine, count(l)))
+                        -- drop a perk: whose is it then?
+                        local da
+                        for _, p in ipairs(st.loadout:perks()) do if p.name ~= "Rare Treasure" then da = p.da end end
+                        if da then pcall(function() st:pawn():ServerDropPickup(da, { Level = 1 }) end) end
+                        return 1.5
+                    end
+                    local taken, salvaged = usedOfKind()
+                    st:check(st.data.ofKind > 0 and count(l, st.data.kind) == st.data.ofKind and taken + salvaged == 0,
+                        at .. "auto-loot leaves locked items on the ground", string.format("%s: %d -> %d, taken %d, salvaged %d",
+                            tostring(st.data.kind), st.data.ofKind, count(l, st.data.kind), taken, salvaged))
+                    st:check(count(l) == count(l, st.data.kind), at .. "everything else is looted", text(l))
+                    st:clearRules()
+                    return 0.5
+                end)
+                step("loose: dropped " .. island, function()
+                    if island == 1 then st.log("selftest: " .. at .. "after dropping a perk " .. text(loose())) end
+                    return 0
+                end)
+            else
+                step("loose: Button-Masher " .. island, function()
+                    st.data.t = st.data.t + 0.5
+                    local l = loose()
+                    if st.data.t < 8 then return { again = 0.5 } end
+                    st.log("selftest: " .. at .. "8 s after the clear " .. text(l))
+                    st:check(st.data.peak > 0 and count(l) == 0, at .. "Button-Masher loots the loose items too",
+                        string.format("yours lying around: %d at most before the clear, %d after", st.data.peak, count(l)))
+                    if island == 4 then
+                        local taken, salvaged = usedOfKind()
+                        st:check(taken == 0 and salvaged > 0, at .. "salvage-only items are salvaged, not taken",
+                            string.format("%s: taken %d, salvaged %d", tostring(st.data.kind), taken, salvaged))
+                    end
+                    local da
+                    for _, p in ipairs(st.loadout:perks()) do if p.name ~= "Rare Treasure" then da = p.da st.data.dropName = p.name end end
+                    if da then pcall(function() st:pawn():ServerDropPickup(da, { Level = 1 }) end) end
+                    return 4
+                end, 30)
+                step("loose: a dropped item stays dropped " .. island, function()
+                    local there = false
+                    for _, i in ipairs(loose()) do if i.name == st.data.dropName then there = true end end
+                    st:check(there, at .. "what you drop yourself isn't looted back", tostring(st.data.dropName) .. "; " .. text(loose()))
+                    st:clearRules()
+                    return island == 4 and { gotoEnd = true } or 0.5
+                end)
+            end
+        end
+    end
+
     -- Medal icon probe (debug_selftest_medals.txt): lists loaded textures, materials and widget
     -- classes whose names look like medal / difficulty art.
     if st.medalsProbe then
@@ -2618,12 +3123,12 @@ function Selftest:buildSteps()
 
     step("Button-Masher result", function()
         if not st.data.bmArmed or st.data.bmDone then return 0 end
-        if (st.worldGame.autoLoots or 0) < st.data.bmBefore + 2 then
+        if (st.worldGame.autoLoots or 0) < st.data.bmBefore + 1 then
             st.data.bmWait = (st.data.bmWait or 0) + 1
             if st.data.bmWait < 10 then return { again = 1 } end
         end
         st.data.bmDone = true
-        st:check((st.worldGame.autoLoots or 0) >= st.data.bmBefore + 2, "Button-Masher auto-loots twice after a clear",
+        st:check((st.worldGame.autoLoots or 0) > st.data.bmBefore, "Button-Masher auto-loots after a clear",
             string.format("%d auto-loots", (st.worldGame.autoLoots or 0) - st.data.bmBefore))
         st.worldRules:remove(OWNER .. "_bm")
         return 0.5

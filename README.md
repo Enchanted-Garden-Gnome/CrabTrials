@@ -21,7 +21,7 @@
   dummies while they're switched on.
 
 **Single-player only.** It isn't made for multiplayer. As the host, its rules would also apply
-to your guests.
+to your guests (the menu warns you when someone else is in your game).
 
 ---
 
@@ -37,22 +37,22 @@ to your guests.
    `steamapps/common/Crab Champions/CrabChampions/Binaries/Win64` folder. This puts `dwmapi.dll`
    and a `ue4ss` folder there.
 2. Download the latest `CrabTrials-<version>.zip` from the
-   [Releases page](https://github.com/Enchanted-Garden-Gnome/CrabTrials/releases/latest), unzip
-   it, and copy its `CrabTrials` folder into `Binaries/Win64/ue4ss/Mods/`, so you get
-   `.../ue4ss/Mods/CrabTrials/Scripts/main.lua`. The `enabled.txt` file inside switches the mod
-   on, and a `data` folder for your records is created on the first start.
+   [Releases page](https://github.com/Enchanted-Garden-Gnome/CrabTrials/releases/latest) and
+   unzip it into `Binaries/Win64/ue4ss/Mods/`, so you get
+   `.../ue4ss/Mods/CrabTrials/Scripts/main.lua`. The `enabled.txt` file inside switches the mod on.
 3. Start the game. In the lobby, press **F5**.
 
-**Update:** replace the `Scripts` folder inside `ue4ss/Mods/CrabTrials` with the new one. Leave
-`data` alone; it holds your records.
+**Update:** delete the old `ue4ss/Mods/CrabTrials` folder and unzip the new one in its place.
+Your records and settings aren't in that folder (see [Records and settings](#records-and-settings)),
+so they're kept.
 
-**Uninstall:** delete `ue4ss/Mods/CrabTrials`. Keep a copy of its `data` folder first if you want
-your records.
+**Uninstall:** delete `ue4ss/Mods/CrabTrials`. Your records stay in the game's save folder; delete
+`CrabTrials` there too if you want them gone.
 
 ## How to play
 
 1. **In the lobby, press F5** to open the menu.
-   - **Two tabs:** Challenges and Records. Click a tab or press Left/Right.
+   - **Three tabs:** Challenges, Records and Settings. Click a tab or press Left/Right.
    - **The list** (Challenges tab): click a switch or press Space to turn a challenge on. Up/Down
      picks one, Page Up/Page Down or the arrows under the list turn the page. Challenges you've won
      at least once have a **green** name.
@@ -61,6 +61,8 @@ your records.
    - **The Records tab:** a tile per challenge with the best medal you've won with it, its
      difficulty and how many of your runs with it you won. Click a tile to open that challenge
      on the Challenges tab.
+   - **The Settings tab:** the menu key, Grounded's unstuck key and the detailed log. Click `<` or
+     `>`, or press Space on a setting. Changes work at once and are saved.
    - **Sort button:** by difficulty (stars, easiest first), A-Z, or completed (the challenges
      you've beaten first). It sorts both tabs.
    - The footer shows how many challenges are on and how many you've beaten.
@@ -87,7 +89,7 @@ difficulty's medal (lit once you've won it) and:
 A full flex Prismatic run counts in both the Prismatic and the Full Flex row.
 
 **Keys:** F5 opens and closes the menu. J is Grounded's "unstuck" key, which lets you jump for 3
-seconds, 3 times per island.
+seconds, 3 times per island. You can change both on the Settings tab.
 
 ## Challenges
 
@@ -109,7 +111,7 @@ practice). **Whole run** means it's active for the entire run.
 | Lumbering | ★★ | Whole run | No Speed items (salvage only). Big Shot, Ring of Power and Ring of Tankiness come first in chests, and portals stay locked while one is left on the island. |
 | Chaos | ★ | Whole run | Enhancement mods only: other weapon mods are locked while one is on offer, otherwise salvage only. Anvil portals come first, and shops stay locked while an Enhancement totem is unused. |
 | Feelin' Lucky | ★ | Whole run | No reload key. Your gun still reloads when it's empty. |
-| Grounded | ★★ | Whole run | No jumping. Stuck? Press J to jump for 3 s (3 times per island). |
+| Grounded | ★★ | Whole run | No jumping. Stuck? Press J (or your unstuck key) to jump for 3 s (3 times per island). |
 | Backasswards | ★★ | Whole run | Your forward key does nothing. (Keyboard only.) |
 | Rebind Purgatory | ★★★ | Whole run | Movement keys are inverted: forward walks back, left walks right. |
 | Rebind Hell | ★★★ | Whole run | Your movement keys are shuffled once per run (shown on screen). (Keyboard only.) |
@@ -125,8 +127,8 @@ practice). **Whole run** means it's active for the entire run.
 | Miser | ★★ | Whole run | No spending: crystal-priced shop items and totems and all paid chests (key chests too) are locked, and no dropping items. |
 | Fragile | ★★ | Whole run | Health rocks can't be broken, and anything that changes your max health is salvage only. |
 | Iridia's Pain | ★★★ | Whole run | Outside shops every item is salvage only. Totems are locked and health rocks can't be broken. |
-| Iridia's Hell | ★★★★ | Whole run | Nothing can be taken, salvaged or bought, chests and totems are locked, and health rocks can't be broken. |
-| Button-Masher | ★★ | Whole run | Outside shops you can't pick up, salvage or open chests - auto-loot does it after each clear. |
+| Iridia's Hell | ★★★★ | Whole run | Nothing can be taken, salvaged or bought, chests and totems are locked (reward chests are emptied for you), and health rocks can't be broken. |
+| Button-Masher | ★ | Whole run | Reward chests and items on the ground are auto-looted the moment an island is cleared. Shops are left alone. |
 | Realist | ★★ | Whole run | Military weapons only (needed to start; others locked). Enhancement and extra-projectile mods are salvage only, and Enhancement totems are locked. |
 | Dragon's Hoard | ★★★ | Whole run | You start with every Greed relic. |
 | Looter Shooter | ★★★ | Whole run | You start with Rare Treasure, Bounty Hunter and Driller. Chests are locked (reward chests are emptied for you). |
@@ -142,15 +144,20 @@ can't be on with a challenge that needs a particular weapon, ability or melee.
 
 ## Records and settings
 
-- **Records** (medals, attempts, wins and personal bests) are saved in `ue4ss/Mods/CrabTrials/data/records.lua`. Reinstalling the mod or
-  UE4SS can delete that folder, so back it up if you care about your medals. The mod never writes
-  over a records file it can't read; it moves it aside as `records.bad.lua` instead.
-- **Settings** are in `CrabTrials/Scripts/config.lua`. They take effect after restarting the game.
-  - `Hotkey`: the menu key.
-  - `Grounded.UnstuckKey`: the unstuck key.
+- **Records** (medals, attempts, wins and personal bests), a run you can continue and your menu
+  settings are saved in the game's save folder:
+  `%LOCALAPPDATA%\CrabChampions\Saved\CrabTrials\` (paste that into the Explorer address bar).
+  The Settings tab shows the full path. Updating or reinstalling the mod doesn't touch them.
+  - Versions before 1.4.0 kept them in `ue4ss/Mods/CrabTrials/data/`. The first start of 1.4.0
+    copies them over and leaves a note in the old folder.
+  - The mod never writes over a records file it can't read; it moves it aside as
+    `records.bad.lua` instead.
+- **Settings:** the Settings tab in the menu covers the menu key, Grounded's unstuck key and the
+  detailed log. Everything else is in `CrabTrials/Scripts/config.lua` (restart the game after
+  editing it). What you set in the menu wins over `config.lua`.
   - `Teflon.DamageLimit`, `Realist.Weapons`, `DragonsHoard.Relics`: per-challenge lists and limits.
-  - `LogState`: write a line to `ue4ss/UE4SS.log` on every island and state change (off by
-    default). Turn it on for bug reports.
+  - `LogState` (the detailed log): write a line to `ue4ss/UE4SS.log` on every island and state
+    change (off by default). Turn it on for bug reports.
 - **Logs:** everything the mod does goes to `ue4ss/UE4SS.log`, in lines starting with `[CrabTrials]`.
   Include them when you report a problem.
 
@@ -211,6 +218,7 @@ in by its stars.
 | `loadout` | Required starting weapon / ability / melee (see below). |
 | `canStart(ctx)` | Any other start requirement: return `true`, or `false, "Name: what to do"`. |
 | `onSwitch(ctx, on)` | Runs when the menu switch is flipped. Return `false` to refuse. Used for gifts. |
+| `describe()` | Returns the description when it's shown, for text that follows a setting (see Grounded). |
 | `onIsland(ctx)` | Runs each time the island number changes during the run (not for the first island). |
 | `lobby = true` | Also active in the lobby while switched on, for practice. |
 | `incompatible = { "other_id" }` | Can't be switched on together with these. |
@@ -347,8 +355,8 @@ Bug reports, new challenges and fixes are welcome.
 - **A bug:** either open an
   [issue on GitHub](https://github.com/Enchanted-Garden-Gnome/CrabTrials/issues) or send it to
   `@gnome` on the Crab Champions Discord. Include what you did, what happened, and the
-  `[CrabTrials]` lines from `ue4ss/UE4SS.log`. Turning on `LogState` in `config.lua` first makes
-  the log more useful.
+  `[CrabTrials]` lines from `ue4ss/UE4SS.log`. Turning on the detailed log on the Settings tab
+  first makes the log more useful.
 - **A change or a new challenge:** follow the design rules above and
   [docs/adding-challenges.md](docs/adding-challenges.md), make sure the unit tests pass, and say
   in the pull request how you checked it in the game. The tests also run automatically on every

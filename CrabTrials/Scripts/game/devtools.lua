@@ -9,8 +9,8 @@
       debug_damage_log.txt   log every hit and damaging actor (game/damagelog.lua)
       debug_open_menu.txt    open the menu in the lobby; with debug_menu_sort.txt the sort is cycled
                              once (debug_menu_completed.txt: the Completed sort), debug_menu_records.txt
-                             opens the Records tab, and debug_switch_on.txt (one id per line) switches
-                             challenges on first
+                             opens the Records tab (debug_menu_settings.txt: the Settings tab), and
+                             debug_switch_on.txt (one id per line) switches challenges on first
       debug_toast.txt        show a completion popup
       debug_bar.txt          show the damage bar
       debug_kill.txt         kill the player in the lobby
@@ -24,7 +24,7 @@ Dev.__index = Dev
 
 local SELFTEST_MODES = { "rocks", "controls", "autoloot", "alcraft", "alcraft2", "alexp", "almax", "alfaulty",
     "altakeover", "albig", "short", "dmgkeys", "sidefx", "prompt", "lobbycontrols", "hoard", "assets", "timer", "modfx", "random", "looter",
-    "reload", "tags", "medals", "deathwish", "dwshot", "dwgauntlet", "dwoff" }
+    "reload", "tags", "medals", "deathwish", "dwshot", "dwgauntlet", "dwoff", "masher", "mashlong", "loose", "polish", "gallery" }
 
 -- deps: { modDir, log, gamestate, session, challenges, menu, config, worldGame, worldRules, itemRules,
 --         itemGate, loadout, blocklist, player, damageMeter, popups, popupItem, startBlockedMessage }
@@ -83,6 +83,10 @@ function Dev:armSelftest()
         modFx = flag.modfx,
         randomTest = flag.random,
         looterTest = flag.looter,
+        masherTest = flag.masher,
+        masherLong = flag.mashlong,
+        looseTest = flag.loose,
+        polishTest = flag.polish, galleryTest = flag.gallery, menu = d.menu, challenges = d.challenges, dataDir = d.dataDir,
         reloadTest = flag.reload,
         tagsProbe = flag.tags,
         medalsProbe = flag.medals,
@@ -122,6 +126,7 @@ function Dev:tick(state, mapChanging, setStep)
         if self.flagFile("debug_menu_sort.txt") then viewmodel.cycleSort(d.menu.ui, d.challenges, d.menu.records) end
         if self.flagFile("debug_menu_completed.txt") then d.menu.ui.sort = "completed" end
         if self.flagFile("debug_menu_records.txt") then viewmodel.setTab(d.menu.ui, "records") end
+        if self.flagFile("debug_menu_settings.txt") then viewmodel.setTab(d.menu.ui, "settings") end
         local f = io.open(d.modDir .. "debug_switch_on.txt", "rb")
         if f then
             for id in f:read("a"):gmatch("[%w_]+") do

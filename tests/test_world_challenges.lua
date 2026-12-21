@@ -13,7 +13,7 @@ local function setup(id, opts)
     local env = { items = itemrules.new(), world = worldrules.new(), notes = {} }
     env.ctx = {
         log = function() end, notify = function(s) env.notes[#env.notes + 1] = s end, state = {},
-        challenge = byId[id], run = { isNew = true, restored = false, difficulty = "Gold" },
+        challenge = byId[id], run = opts.run or { isNew = true, restored = false, difficulty = "Gold" },
         services = {
             items = env.items, world = env.world, damage = blocklist.new(config.DamageTypes),
             lobby = { modifiers = function() return opts.modifiers or {} end },
@@ -27,6 +27,12 @@ local function setup(id, opts)
             meter = { show = function() end, hide = function() end },
         },
     }
+    -- any other service (controls, randomizer, ...): a stub whose every method does nothing
+    local stub = setmetatable({}, { __index = function() return function() end end })
+    setmetatable(env.ctx.services, { __index = function() return stub end })
+    for _, service in pairs(env.ctx.services) do
+        if getmetatable(service) == nil then setmetatable(service, getmetatable(stub)) end
+    end
     require("core.session").activateEffect(byId[id], env.ctx)
     return env
 end
@@ -158,13 +164,14 @@ t.test("Iridia's Hell: every item locked everywhere, totems and chests locked, r
     t.eq(env.world:wants("rocks"), true)
 end)
 
-t.test("Button-Masher: no picking up / salvaging / opening chests outside shops; auto-loot wanted", function()
+t.test("Button-Masher: auto-loot after each clear, and nothing is locked", function()
     local env = setup("button_masher")
-    t.ok(env.world:check({ kind = "pickup", cost = 0 }, island({ island = "Arena" })))
-    t.ok(env.world:check({ kind = "chest", cost = 0 }, island({ island = "Arena" })))
-    t.eq(env.world:check({ kind = "pickup", cost = 30 }, island({ island = "Shop" })), nil)
-    t.ok(env.world:blocks("salvage"))
     t.eq(env.world:wants("autoloot"), true)
+    t.eq(env.world:check({ kind = "pickup", cost = 0 }, island({ island = "Arena" })), nil)
+    t.eq(env.world:check({ kind = "chest", cost = 0 }, island({ island = "Arena" })), nil)
+    t.eq(env.world:blocks("salvage"), nil)
+    require("core.session").deactivateEffect(byId.button_masher, env.ctx)
+    t.eq(env.world:wants("autoloot"), false)
 end)
 
 t.test("Death Wish: wants every portal blessed, in the lobby too (island 1), 5 stars", function()
@@ -230,11 +237,25 @@ t.test("Realist: military weapon to start, no enhancement or extra-projectile mo
     t.ok(env.items:isEmpty() and env.world:isEmpty(), "cleaned up")
 end)
 
-t.test("Button-Masher's locks are manual-only: its auto-loot may open chests and take items", function()
-    local env = setup("button_masher")
-    t.ok(env.world:check({ kind = "chest", cost = 0 }, island()))
-    t.eq(env.world:check({ kind = "chest", cost = 0 }, island(), { auto = true }), nil)
-    t.eq(env.world:check({ kind = "pickup", cost = 0 }, island(), { auto = true }), nil)
+t.test("a challenge that locks reward chests also empties them, so the portals still open", function()
+    -- the game only opens the portals once every reward chest has been opened (game/world.lua)
+    local rewardChest = { kind = "chest", cost = 0 }
+    for id in pairs(byId) do
+        -- a continued run: nothing is handed out, only the rules are set up
+        local env = setup(id, { run = { isNew = false, restored = true, difficulty = "Gold" } })
+        if env.world:check(rewardChest, island()) ~= nil then
+            t.ok(env.world:wants("emptychests"), id .. " locks reward chests but doesn't want them emptied")
+        end
+    end
+end)
+
+t.test("the portal holders name the item they wait for", function()
+    for _, case in ipairs({ { "greedy", { name = "Mega Greed", rarity = "Greed" }, "Greedy: pick up Mega Greed first" },
+        { "lumbering", { name = "Big Shot" }, "Lumbering: take Big Shot first" },
+        { "spin_cycle", { name = "Spiral Shot" }, "Spin Cycle: take Spiral Shot first" } }) do
+        local env = setup(case[1])
+        t.eq(env.world:check(portal("Speed"), island({ ground = { item(case[2]) } })), case[3])
+    end
 end)
 
 return t.run()

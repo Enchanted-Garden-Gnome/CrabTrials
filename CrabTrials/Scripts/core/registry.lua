@@ -14,6 +14,7 @@
         deactivate  = function(ctx) end,    -- optional: switch the effect off
         onIsland    = function(ctx) end,    -- optional: called while active when the island
                                             -- number changes (not for the run's first island)
+        describe    = function() end,       -- optional: returns the description when it's shown (text that changes)
         onSwitch    = function(ctx, on) end, -- optional: the lobby switch changed (return false to refuse "on")
         canStart    = function(ctx) end,    -- optional: start requirement, returns ok, "why not"
         stars       = 2,                    -- optional: difficulty rating 1-5 (shown and sortable in the menu)
@@ -35,7 +36,7 @@ local registry = {}
 
 local SCOPES = { active_islands = "active islands", whole_run = "whole run" }
 local KNOWN_KEYS = { id = true, name = true, description = true, scope = true, goal = true,
-    activate = true, deactivate = true, onIsland = true,
+    activate = true, deactivate = true, onIsland = true, describe = true,
     onSwitch = true, canStart = true,    -- lobby switch callback / start requirement
     lobby = true,                        -- also in effect in the lobby
     stars = true,                        -- difficulty rating
@@ -56,7 +57,7 @@ local function validate(c, seen)
             return "goal must be nil or { island = <integer >= 1> }"
         end
     end
-    for _, key in ipairs({ "activate", "deactivate", "onIsland", "onSwitch", "canStart" }) do
+    for _, key in ipairs({ "activate", "deactivate", "onIsland", "onSwitch", "canStart", "describe" }) do
         if c[key] ~= nil and type(c[key]) ~= "function" then return key .. " must be a function" end
     end
     for key in pairs(c) do

@@ -69,6 +69,21 @@ t.test("hold portals: matching items on the ground keep every portal locked", fu
     t.eq(r:check({ kind = "totem", totemType = "Loot" }, world({ ground = { { name = "Spiral Shot" } } })), nil)
 end)
 
+t.test("hold portals: %s in the message names the items holding the portals", function()
+    local r = worldrules.new()
+    r:add("greedy", worldrules.holdPortals("Greedy: pick up %s first", function(i) return i.pool == "Greed" end))
+    local one = world({ ground = { { name = "Mega Greed", pool = "Greed" }, { name = "Big Shot", pool = "Damage" } } })
+    t.eq(r:check(portal("Arena"), one), "Greedy: pick up Mega Greed first")
+    local two = world({ ground = { { name = "Mega Greed", pool = "Greed" }, { name = "Bribe", pool = "Greed" } } })
+    t.eq(r:check(portal("Arena"), two), "Greedy: pick up Mega Greed and Bribe first")
+    local same = world({ ground = { { name = "Bribe", pool = "Greed" }, { name = "Bribe", pool = "Greed" } } })
+    t.eq(r:check(portal("Arena"), same), "Greedy: pick up Bribe first")
+    local many = world({ ground = { { name = "A", pool = "Greed" }, { name = "B", pool = "Greed" }, { name = "C", pool = "Greed" } } })
+    t.eq(r:check(portal("Arena"), many), "Greedy: pick up A, B and 1 more first")
+    -- an item without a name still holds the portals
+    t.eq(r:check(portal("Arena"), world({ ground = { { pool = "Greed" } } })), "Greedy: pick up an item first")
+end)
+
 t.test("totems first: portals locked while a non-Reroll totem is still up", function()
     local r = worldrules.new()
     r:add("sp", worldrules.totemsFirst("Spiritualist: use the totems first", { Reroll = true }))
@@ -170,7 +185,7 @@ t.test("only crystal prices count as spending (some shop items cost health)", fu
     t.ok(r2:check(portal("Arena"), world({ island = "Shop", shop = shop, crystals = 80 })))
 end)
 
-t.test("manual-only locks don't apply to the mod's own auto-loot (Button-Masher)", function()
+t.test("manual-only locks don't apply to the mod's own auto-loot", function()
     local r = worldrules.new()
     r:add("bm", worldrules.lockKinds("BM", { chest = true }), { manualOnly = true })
     r:add("hell", worldrules.lockKinds("Hell", { totem = true }))

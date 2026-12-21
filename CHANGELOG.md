@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.4.0 (2026-12-20)
+
+- **Your records now live in the game's save folder**
+  (`%LOCALAPPDATA%\CrabChampions\Saved\CrabTrials`), so updating or reinstalling the mod by
+  replacing its folder keeps them. The first start copies them over from the old `data` folder.
+- **New Settings tab** in the menu: change the menu key, Grounded's unstuck key and the detailed
+  log without editing `config.lua`. Changes work at once.
+- **Multiplayer warning:** the menu tells you when other players are in your game, since the
+  challenges' rules apply to them too.
+- The release zip now holds just the `CrabTrials` folder (with the readme inside it): unzip it
+  straight into `ue4ss/Mods`.
+- **Button-Masher** no longer stops you from picking up, salvaging or opening chests, so it's now
+  ★. Auto-loot runs the moment an island is cleared (it used to wait 1.5 seconds), and again for
+  any reward chest or item on the ground that shows up later.
+- **Fix: auto-loot (L)** could take items off the ground that a challenge doesn't allow. Ground
+  items now follow the same rules as chest items: locked ones stay, salvage-only ones are salvaged.
+- **Fix: Iridia's Hell** could never be won: it locked the reward chests, and the portals only open
+  once those are opened. They're now emptied for you once an island is cleared, like Looter
+  Shooter's.
+- **Greedy, Lumbering and Spin Cycle** name the item that keeps the portals locked ("Greedy: pick
+  up Mega Greed first").
+- **Fix: Greedy** and other challenges that keep the portals locked while an item lies on the island
+  could keep them locked for a while after you had picked it up.
+
 ## 1.3.1 (2026-12-15)
 
 - The Records tab's tiles show each challenge's difficulty (its stars).

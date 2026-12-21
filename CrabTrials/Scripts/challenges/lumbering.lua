@@ -18,7 +18,7 @@ return {
     stars = 2,
     activate = function(ctx)
         ctx.services.world:add(ctx.challenge.id, worldrules.holdPortals(
-            ctx.challenge.name .. ": take the Big Shot / Ring lying here first",
+            ctx.challenge.name .. ": take %s first",
             function(i) return wanted[(i.name or ""):lower()] == true end))
         local items, id, name = ctx.services.items, ctx.challenge.id, ctx.challenge.name
         items:add(id, name, function(item)

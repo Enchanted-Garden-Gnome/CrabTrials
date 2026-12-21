@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Installs Crab Trials into the game's UE4SS Mods folder.
-# Replaces Scripts/ and enabled.txt only; never touches data/ (records and saved run).
+# Replaces Scripts/ and enabled.txt only. (Records, the saved run and settings live in
+# %LOCALAPPDATA%/CrabChampions/Saved/CrabTrials/, not in the mod folder.)
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 # CRAB_WIN64: the game's Binaries/Win64 folder (default: Steam's standard install path).
