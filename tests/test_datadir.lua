@@ -24,19 +24,71 @@ t.test("the save folder sits next to the game's own saves", function()
     t.eq(datadir.saveFolder(""), nil)
 end)
 
-t.test("adopt copies the old files that the new folder doesn't have yet", function()
-    local old, new = root .. "old/", root .. "new/"
+local NAMES = { "records", "run", "settings" }
+local folders = 0
+-- A fresh pair of folders: old (the mod's data/ folder) and new (the save folder).
+local function pair()
+    folders = folders + 1
+    local old, new = root .. folders .. "/old/", root .. folders .. "/new/"
     mkdir(old) mkdir(new)
+    return old, new
+end
+
+t.test("the first update from an older version copies records, run and settings", function()
+    local old, new = pair()
+    for _, name in ipairs(NAMES) do writeFile(old .. name .. ".lua", "return { " .. name .. " = 1 }") end
+    t.eq(datadir.adopt(old, new, NAMES), NAMES)
+    for _, name in ipairs(NAMES) do
+        t.eq(readFile(new .. name .. ".lua"), "return { " .. name .. " = 1 }")
+        t.eq(readFile(old .. name .. ".lua"), "return { " .. name .. " = 1 }")   -- the old copy stays as it was
+    end
+end)
+
+t.test("after that nothing is ever copied again, whichever file is missing later", function()
+    local old, new = pair()
+    for _, name in ipairs(NAMES) do writeFile(old .. name .. ".lua", "return {}") end
+    datadir.adopt(old, new, NAMES)
+    os.remove(new .. "run.lua")   -- the run ended
+    t.eq(datadir.adopt(old, new, NAMES), {})
+    t.eq(readFile(new .. "run.lua"), nil)
+    os.remove(new .. "records.lua")
+    os.remove(new .. "settings.lua")
+    t.eq(datadir.adopt(old, new, NAMES), {})   -- every file gone (records reset by hand)
+    for _, name in ipairs(NAMES) do t.eq(readFile(new .. name .. ".lua"), nil) end
+end)
+
+t.test("a save folder 1.4.0 already moved to gets no old run", function()
+    local old, new = pair()
     writeFile(old .. "records.lua", "return { a = 1 }")
-    writeFile(old .. "run.lua", "return { island = 3 }")
-    writeFile(new .. "run.lua", "return { island = 9 }")   -- newer, already there: kept
-    local copied = datadir.adopt(old, new, { "records", "run", "settings" })
-    t.eq(copied, { "records" })
-    t.eq(readFile(new .. "records.lua"), "return { a = 1 }")
-    t.eq(readFile(new .. "run.lua"), "return { island = 9 }")
-    t.eq(readFile(old .. "records.lua"), "return { a = 1 }")   -- the old copy stays as it was
-    -- a second start copies nothing
-    t.eq(datadir.adopt(old, new, { "records", "run", "settings" }), {})
+    writeFile(old .. "run.lua", "return { ids = {} }")
+    writeFile(new .. "records.lua", "return { a = 2 }")   -- 1.4.0 left no sign of its own that it copied
+    t.eq(datadir.adopt(old, new, NAMES), {})
+    t.eq(readFile(new .. "run.lua"), nil)
+    t.eq(readFile(new .. "records.lua"), "return { a = 2 }")
+    os.remove(new .. "records.lua")
+    t.eq(datadir.adopt(old, new, NAMES), {})   -- remembered from now on
+end)
+
+t.test("a folder with only an unreadable or half-saved records file is in use too", function()
+    for _, name in ipairs({ "records.bad.lua", "records.new.lua" }) do
+        local old, new = pair()
+        writeFile(old .. "run.lua", "return {}")
+        writeFile(new .. name, "x")
+        t.eq(datadir.adopt(old, new, NAMES), {})
+    end
+end)
+
+t.test("a copy that fails half-way leaves nothing behind and is tried again", function()
+    local old, new = pair()
+    writeFile(old .. "records.lua", "return { a = 1 }")
+    writeFile(old .. "run.lua", "return {}")
+    mkdir(new .. "run.lua")   -- a folder in the way: run.lua can't be written
+    local copied, err = datadir.adopt(old, new, NAMES)
+    t.eq(copied, nil)
+    t.ok(tostring(err):find("run", 1, true), tostring(err))
+    t.eq(readFile(new .. "records.lua"), nil)
+    os.execute('rmdir "' .. (new .. "run.lua"):gsub("/", "\\") .. '"')
+    t.eq(datadir.adopt(old, new, NAMES), { "records", "run" })
 end)
 
 t.test("adopt from a folder that doesn't exist copies nothing", function()

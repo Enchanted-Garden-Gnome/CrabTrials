@@ -24,7 +24,7 @@ Dev.__index = Dev
 
 local SELFTEST_MODES = { "rocks", "controls", "autoloot", "alcraft", "alcraft2", "alexp", "almax", "alfaulty",
     "altakeover", "albig", "short", "dmgkeys", "sidefx", "prompt", "lobbycontrols", "hoard", "assets", "timer", "modfx", "random", "looter",
-    "reload", "tags", "medals", "deathwish", "dwshot", "dwgauntlet", "dwoff", "masher", "mashlong", "loose", "polish", "gallery" }
+    "reload", "tags", "medals", "deathwish", "dwshot", "dwgauntlet", "dwoff", "masher", "mashlong", "loose", "polish", "gallery", "continue", "snail" }
 
 -- deps: { modDir, log, gamestate, session, challenges, menu, config, worldGame, worldRules, itemRules,
 --         itemGate, loadout, blocklist, player, damageMeter, popups, popupItem, startBlockedMessage }
@@ -86,7 +86,7 @@ function Dev:armSelftest()
         masherTest = flag.masher,
         masherLong = flag.mashlong,
         looseTest = flag.loose,
-        polishTest = flag.polish, galleryTest = flag.gallery, menu = d.menu, challenges = d.challenges, dataDir = d.dataDir,
+        polishTest = flag.polish, galleryTest = flag.gallery, continueTest = flag["continue"], snailTest = flag.snail, menu = d.menu, challenges = d.challenges, dataDir = d.dataDir,
         reloadTest = flag.reload,
         tagsProbe = flag.tags,
         medalsProbe = flag.medals,

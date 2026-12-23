@@ -85,6 +85,16 @@ function gamestate.modifiers(gs)
     return list
 end
 
+-- Is this the game state of a replay that's being watched (Unreal's own replays, e.g. from a replay
+-- mod)? The same test as the engine's UDemoNetDriver::IsPlaying; recording one doesn't count.
+local function inReplay(gs)
+    local ok, playing = pcall(function()
+        local driver = gs:GetWorld().DemoNetDriver
+        return driver:IsValid() and driver.ServerConnection:IsValid()
+    end)
+    return ok and playing or false
+end
+
 -- Returns { islandType, matchState, island, difficulty, modifiers, timeTaken } or nil when there's no
 -- game state yet. timeTaken: the run's time in seconds as of the last island clear (CrabPS.TotalTimeTaken,
 -- measured in game: it's set on each clear, while the on-screen clock, CrabGS.CurrentTime, keeps going).
@@ -92,6 +102,9 @@ end
 function gamestate.read(withModifiers)
     local gs = FindFirstOf("CrabGS")
     if not (gs and gs:IsValid()) then return nil end
+    -- A replay looks just like a continued run. Report it like a map that's still loading, so no
+    -- run starts and the saved run stays as it is.
+    if inReplay(gs) then return { islandType = "None", matchState = "None", island = 0, difficulty = "None" } end
     return {
         islandType = nameOf("ECrabIslandType", gs.CurrentIslandType),
         matchState = nameOf("ECrabMatchState", gs.MatchState),
@@ -117,13 +130,18 @@ function gamestate.timeTaken()
     return ok and tonumber(t) or nil
 end
 
--- Enemies still alive on the island: { { shielded = bool }, ... } (lobby target dummies skipped).
+-- Not enemies you have to beat: the lobby's target dummies, and immortal snails (nothing can kill them).
+local function isSpecialEnemy(className)
+    return className:find("TargetDummy", 1, true) ~= nil or className:find("ImmortalSnail", 1, true) ~= nil
+end
+
+-- Enemies still alive on the island that can be beaten: { { shielded = bool }, ... }.
 function gamestate.enemies()
     local list = {}
     for _, e in ipairs(FindAllOf("CrabEnemyC") or {}) do
         if e:IsValid() and not e.bIsEliminated then
             local className = e:GetClass():GetFName():ToString()
-            if not className:find("TargetDummy", 1, true) then
+            if not isSpecialEnemy(className) then
                 list[#list + 1] = { shielded = nameOf("ECrabEnemyBuff", e.EnemyBuff) == "Shielded" }
             end
         end

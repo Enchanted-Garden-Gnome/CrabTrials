@@ -101,8 +101,10 @@ t.test("victory on Diamond needs island 56 and marks the saved run as won", func
     env.session:update(S("Boss", "ClearedIsland", 56, "Diamond"))
     t.eq(env.records:has("placeholder_victory", "Diamond"), true)
     t.eq(env.store:peek("run").victory, true)
+    -- the game offers to continue a won run (it can loop), so it's kept
     env.session:update(S("Lobby", "WaitingToStart", 0, "Diamond"))
-    t.eq(env.store:peek("run"), nil)
+    t.eq(env.store:peek("run").victory, true)
+    t.eq(env.store:peek("run").credited, { placeholder_victory = true })
 end)
 
 t.test("victory on Gold at island 28", function()
@@ -253,6 +255,7 @@ t.test("a continued full flex run remembers it was full flex", function()
     env.session:setOn("placeholder_island3", true)
     env.session:update(flexState("Arena", "StartedIsland", 1, "Prismatic", FLEX))
     t.eq(env.store:peek("run").fullFlex, true)
+    env.session:update(flexState("Arena", "StartedIsland", 3, "Prismatic", FLEX))
     env.session:update(flexState("Lobby", "WaitingToStart", 0, "Prismatic", {}))
     env.session:update(flexState("Arena", "StartedIsland", 3, "Prismatic", {}))
     env.session:update(flexState("Arena", "ClearedIsland", 3, "Prismatic", {}))
@@ -311,9 +314,10 @@ end)
 t.test("a continued run is not a new attempt", function()
     local env = F.newSession({ spy("a", "whole_run") })
     startRun(env, { "a" })
-    env.session:update(S("Arena", "StartedIsland", 1, "Gold"))
+    env.session:update(S("Arena", "StartedIsland", 5, "Gold"))
     env.session:update(LOBBY)
-    env.session:update(S("Arena", "StartedIsland", 5, "Gold"))   -- continue the saved run
+    env.session:update(S("Arena", "StartedIsland", 4, "Gold"))   -- continue the saved run
+    t.eq(env.session:onIds(), { "a" })
     t.eq(st(env, "a").attempts, 1)
 end)
 

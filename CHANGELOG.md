@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4.1 (2026-12-23)
+
+- **Fix: a continued run could get challenges it never had**, and a false medal with them. After a
+  win, the next start of the game copied an old saved run back from the mod's `data` folder. The old
+  data is now copied only once, on the first start after updating from a version before 1.4.0.
+- **Fix: a won run lost its challenges** when you went back to the lobby and continued it past the
+  victory island. It now keeps them, and nothing is counted twice.
+- **Continue Run** only restores the saved challenges if the island fits the saved run, so they can't
+  end up on a different run of the same difficulty.
+- **Watching a replay** (Crab Replay mod) no longer counts as a run.
+- **Fix: No Melee** kept melee off while an immortal snail was around, even when every other enemy
+  left was shielded. Immortal snails no longer count.
+
 ## 1.4.0 (2026-12-20)
 
 - **Your records now live in the game's save folder**

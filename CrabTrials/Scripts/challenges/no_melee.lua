@@ -1,5 +1,6 @@
 -- ctx.services.damage is the shared damage blocklist (core/blocklist.lua).
 -- Melee comes back while every enemy left on the island is shielded (shields need melee).
+-- Immortal snails and target dummies don't count as enemies there (gamestate.enemies).
 local SHIELD_EXCEPTION = { exceptWhenOnlyShielded = true }
 
 return {

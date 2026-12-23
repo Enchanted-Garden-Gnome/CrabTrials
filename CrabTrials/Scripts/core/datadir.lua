@@ -2,7 +2,7 @@
 --
 -- Since 1.4.0 that's the game's own save folder (%LOCALAPPDATA%/CrabChampions/Saved/CrabTrials/),
 -- so deleting or replacing the mod folder to update it never takes your medals with it. Older
--- versions kept them in the mod's data/ folder: adopt() copies those over once.
+-- versions kept them in the mod's data/ folder: adopt() copies those over, once and never again.
 local datadir = {}
 
 -- "C:\Users\me\AppData\Local" -> "C:/Users/me/AppData/Local/CrabChampions/Saved/CrabTrials/"
@@ -35,22 +35,47 @@ local function readAll(path)
     return text
 end
 
--- Copies <name>.lua from fromDir to toDir for each name toDir doesn't have yet. The old files
--- stay where they are. Returns the names that were copied.
+local function writeAll(path, text)
+    local f = io.open(path, "wb")
+    if not f then return false end
+    local wrote = f:write(text)
+    return f:close() and wrote and true or false
+end
+
+-- In the new folder: the old files were dealt with. Whatever goes missing after that (the run once
+-- it's over, records deleted by hand) stays gone instead of coming back from the old folder.
+datadir.MARKER = "old data copied.txt"
+local MARKER_TEXT = "Crab Trials copies the records of versions before 1.4.0 into this folder once.\r\n"
+    .. "This file tells it that's done. Leave it here.\r\n"
+
+-- The first time only: copies <name>.lua from fromDir to toDir for each name. A toDir that already
+-- has any of them is in use (1.4.0 left no marker), so nothing is copied into it. The old files
+-- stay where they are.
+-- Returns the names that were copied; or nil and what went wrong, with nothing left in toDir, so
+-- the next start tries again.
 function datadir.adopt(fromDir, toDir, names)
     local copied = {}
-    if fromDir == toDir then return copied end
+    if fromDir == toDir or readAll(toDir .. datadir.MARKER) then return copied end
     for _, name in ipairs(names) do
-        local text = readAll(fromDir .. name .. ".lua")
-        if text and readAll(toDir .. name .. ".lua") == nil then
-            local f = io.open(toDir .. name .. ".lua", "wb")
-            if f then
-                local ok = f:write(text)
-                f:close()
-                if ok then copied[#copied + 1] = name end
+        for _, ending in ipairs({ ".lua", ".new.lua", ".bad.lua" }) do   -- (see core/store.lua)
+            if readAll(toDir .. name .. ending) then
+                writeAll(toDir .. datadir.MARKER, MARKER_TEXT)
+                return copied
             end
         end
     end
+    for _, name in ipairs(names) do
+        local text = readAll(fromDir .. name .. ".lua")
+        if text then
+            if not writeAll(toDir .. name .. ".lua", text) then
+                copied[#copied + 1] = name
+                for _, done in ipairs(copied) do os.remove(toDir .. done .. ".lua") end
+                return nil, "couldn't write " .. name .. ".lua"
+            end
+            copied[#copied + 1] = name
+        end
+    end
+    if #copied > 0 then writeAll(toDir .. datadir.MARKER, MARKER_TEXT) end
     return copied
 end
 

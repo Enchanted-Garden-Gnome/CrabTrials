@@ -500,6 +500,7 @@ unit-testable. `game/` is kept thin, and anything it does in the game is checked
   Examples:
   - `debug_selftest.txt`: the full suite, about 15 minutes; run it only now and then;
   - `debug_selftest_prompt.txt`: prompts;
+  - `debug_selftest_continue.txt`: continuing a run (needs a run the lobby offers to continue);
   - `debug_selftest_lobbycontrols.txt`: key bindings;
   - `debug_selftest_sidefx.txt`: damage side effects;
   - `debug_selftest_hoard.txt`: giving relics (gifts);

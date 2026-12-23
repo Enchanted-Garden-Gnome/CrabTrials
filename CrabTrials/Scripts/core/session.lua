@@ -6,8 +6,12 @@
     New run (first island <= 1): switches lock; the run's challenges + difficulty are saved
       to the "run" data file so the run remembers them.
     Continued run (first island > 1): the saved challenges are restored instead of the
-      switches; if there's no matching saved run, the run has no challenges.
-    Death / game over: the saved run is deleted. Back in the lobby after a win: deleted too.
+      switches; if there's no matching saved run, the run has no challenges. The saved run must
+      have the same difficulty and, once the island is up, fit the island it's continued on
+      (Session:isSavedRun); if not, it's another run and the saved challenges are dropped.
+    The saved run is deleted on death / game over and replaced by the next new run. Going back to
+      the lobby keeps it, also after a win: the game lets you continue past the victory island.
+      Its victory and credited stay with it, so nothing is credited twice.
 --]]
 local registry = require("core.registry")
 local startloadout = require("core.startloadout")
@@ -57,6 +61,10 @@ end
 
 local EFFECT = { activate = session.activateEffect, deactivate = session.deactivateEffect }
 
+-- The game autosaves on entering the 1st and 4th island of every 7, and Continue Run goes back to that
+-- island: at most this many islands before the one the run had reached.
+local MAX_ISLANDS_BACK = 3
+
 local RUN_ENDERS = { AllPlayersEliminated = true, GameOver = true }
 
 function session.new(opts)
@@ -73,7 +81,7 @@ function session.new(opts)
         log = opts.log,
         selection = {},     -- [id] = true, lobby switches
         mode = "lobby",     -- "lobby" | "run"
-        run = nil,          -- { difficulty, ids, restored, victory, credited, ended }
+        run = nil,          -- { difficulty, ids, restored, victory, credited, savedIsland, ended }
         seenFirst = false,
         waitLogged = false,
         rankIndex = {},
@@ -253,6 +261,7 @@ function Session:saveRun()
         victory = self.run.victory,
         credited = credited,
         fullFlex = self.run.fullFlex == true,
+        island = self.run.savedIsland,   -- the island the run is on (nil until its first one is up)
     })
 end
 
@@ -304,8 +313,46 @@ function Session:continueRun(state)
     self.run = {
         difficulty = state.difficulty, ids = ids, restored = true,
         victory = saved.victory == true, credited = credited, active = {}, fullFlex = saved.fullFlex == true,
+        savedIsland = tonumber(saved.island), unchecked = true,   -- see checkContinued
     }
     self.log(string.format("continued run on %s with %d saved challenge(s)", tostring(state.difficulty), #ids))
+end
+
+-- Can the restored run be the one that is now on this island? The game doesn't say which run it
+-- continues, and the saved run may be another one (a run played without the mod in between, or
+-- someone else's game you joined).
+function Session:isSavedRun(island)
+    local reached = self.run.savedIsland
+    -- one more: the game saves on the way to an island, we save once it's up
+    if reached then return island >= reached - MAX_ISLANDS_BACK and island <= reached + 1 end
+    -- Saved by 1.4.0 or older, without the island: it can't have come further than its
+    -- challenges' best island.
+    for _, id in ipairs(self.run.ids) do
+        local best = self.records:stats(id, self.run.difficulty).bestIsland
+        if best and island > best + 1 then return false end
+    end
+    return true
+end
+
+-- Every poll, before anything is recorded. Once the island is up its number can be trusted: check a
+-- restored run against it, then keep the saved run's island up to date.
+function Session:checkContinued(state)
+    if state.matchState ~= "StartedIsland" and state.matchState ~= "ClearedIsland" then return end
+    local run, island = self.run, tonumber(state.island) or 0
+    if island < 1 then return end
+    if run.unchecked then
+        run.unchecked = nil
+        if not self:isSavedRun(island) then
+            self.log(string.format("continued on island %d, but the saved run (%s) belongs to another run - no challenges this run",
+                island, run.savedIsland and ("on island " .. run.savedIsland) or "from an older version"))
+            self:syncEffects(state, false)
+            self.run = { difficulty = run.difficulty, ids = {}, restored = false, victory = false, credited = {}, active = {} }
+        end
+    end
+    if self.run.savedIsland ~= island then
+        self.run.savedIsland = island
+        self:saveRun()
+    end
 end
 
 ------------------------------------------------------------------------
@@ -478,10 +525,7 @@ function Session:endRun(state)
 end
 
 function Session:backToLobby(state)
-    if self.run then
-        self:syncEffects(state, false)
-        if not self.run.ended and self.run.victory then self.store:delete("run") end
-    end
+    if self.run then self:syncEffects(state, false) end
     self.run = nil
     self.mode = "lobby"
     self.waitLogged = false
@@ -543,6 +587,7 @@ function Session:update(state)
         self:endRun(state)
         return
     end
+    self:checkContinued(state)
     self:syncEffects(state, true)
     self:checkIsland(state)
     self:noteBestIsland(state)

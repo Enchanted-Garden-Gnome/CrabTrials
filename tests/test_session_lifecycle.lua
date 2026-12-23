@@ -52,10 +52,11 @@ t.test("continuing restores the saved challenges, not the lobby switches", funct
     s:update(LOBBY)
     s:setOn("placeholder_victory", true)
     s:update(S("Arena", "StartedIsland", 1, "Gold"))
+    s:update(S("Arena", "StartedIsland", 7, "Gold"))
     s:update(LOBBY)
     s:setOn("placeholder_victory", false)
     s:setOn("placeholder_island1", true)
-    s:update(S("Arena", "StartedIsland", 7, "Gold"))
+    s:update(S("Arena", "StartedIsland", 4, "Gold"))   -- the game's last autosave
     t.eq(s:onIds(), { "placeholder_victory" })
     t.eq(s:runInfo().restored, true)
     t.eq(s:isOn("placeholder_island1"), false)

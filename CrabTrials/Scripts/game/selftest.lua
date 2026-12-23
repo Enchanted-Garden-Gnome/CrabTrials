@@ -1065,6 +1065,178 @@ function Selftest:buildSteps()
         end, 40)
     end
 
+    -- The saved run (debug_selftest_continue.txt). Needs a run the lobby offers to continue. Continues
+    -- it with different saved runs: none, a won one that fits (twice, with the lobby in between) and
+    -- one of another run; then watches a replay (recorded by the Crab Replay mod), which must not count
+    -- as a run. Every state change on the way is logged.
+    if st.continueTest then
+        local store = require("core.store").new(st.dataDir)
+        local ID = "no_melee"
+        local function seen(state)
+            local text = string.format("%s / %s / island %d / %s", state.islandType, state.matchState, state.island, state.difficulty)
+            if text ~= st.data.seen then st.data.seen = text st.log("selftest: state " .. text) end
+        end
+        local function toLobby(label)
+            step("continue: to the lobby " .. label, function()
+                StaticFindObject("/Script/Engine.Default__GameplayStatics"):OpenLevel(st:pawn(), FName(st.data.lobbyMap), true, "")
+                return 3
+            end)
+            step("continue: in the lobby " .. label, function(state)
+                seen(state)
+                if state.islandType ~= "Lobby" or not state.mapLoad or #st:portals() == 0 then return { again = 0.25 } end
+                return 3
+            end, 60)
+        end
+        -- prepare() sets up the saved run; check(state) looks at the session once the island is up
+        local function continue(label, prepare, check)
+            step("continue: portal " .. label, function()
+                prepare()
+                for _, p in ipairs(st:portals()) do
+                    if p:GetFName():ToString():find("ContinueRun", 1, true) then st:pawn():ServerInteract(p) return 0 end
+                end
+                st:result("FAIL", label, "no Continue Run portal")
+                return { gotoEnd = true }
+            end)
+            step("continue: island " .. label, function(state)
+                seen(state)
+                if state.islandType == "Lobby" or state.island < 2 or state.matchState ~= "StartedIsland" then return { again = 0.25 } end
+                st.data.island, st.data.difficulty = state.island, state.difficulty
+                return 2
+            end, 60)
+            step("continue: check " .. label, function(state) check(state) return 1 end)
+        end
+        local function won()
+            return { difficulty = st.data.difficulty, ids = { ID }, victory = true, credited = { [ID] = true }, fullFlex = false,
+                island = st.data.island }
+        end
+        local function ids() return table.concat(st.session:onIds(), ", ") end
+
+        step("continue: start", function()
+            st.data.lobbyMap = StaticFindObject("/Script/Engine.Default__GameplayStatics"):GetCurrentLevelName(st:pawn(), true):ToString()
+            local f = io.open(st.dataDir .. require("core.datadir").MARKER, "rb")
+            st:check(f ~= nil, "the save folder is marked as moved", st.dataDir)
+            if f then f:close() end
+            st:check(store:load("run") == nil, "no old run was copied into it", "")
+            return 0
+        end)
+        continue("with no saved run", function() end, function()
+            st:check(ids() == "", "no saved run: no challenges", ids())
+        end)
+        toLobby("1")
+        local wins
+        continue("a won run", function() store:save("run", won()) wins = st.session.records:stats(ID, st.data.difficulty).wins end, function()
+            st:check(ids() == ID and st.session:runInfo().restored, "a won run keeps its challenge", ids())
+        end)
+        step("continue: clear the island", function(state)
+            if state.matchState == "ClearedIsland" then return 1 end
+            for _, e in ipairs(FindAllOf("CrabEnemyC") or {}) do
+                if valid(e) and not e.bIsEliminated then st:hit(e, 1000000000, "Unblockable") end
+            end
+            return { again = 0.75 }
+        end, 120)
+        step("continue: not credited twice", function()
+            st:check(st.session.records:stats(ID, st.data.difficulty).wins == wins, "clearing it doesn't credit the win again",
+                wins .. " win(s)")
+            return 0
+        end)
+        toLobby("2")
+        continue("the won run again", function()
+            local saved = store:load("run")
+            st:check(saved and saved.victory == true and saved.ids[1] == ID and saved.island == st.data.island,
+                "the won run is still saved in the lobby", saved and "island " .. tostring(saved.island) or "gone")
+        end, function() st:check(ids() == ID, "and can be continued again", ids()) end)
+        toLobby("3")
+        continue("another run", function()
+            local other = won()
+            other.victory, other.credited, other.island = false, {}, 1
+            store:save("run", other)
+        end, function()
+            st:check(ids() == "", "a saved run on island 1 isn't put on this one", ids())
+            st:check(not st.session.services.damage:isBlocked("melee"), "and its effect is off", "")
+        end)
+        toLobby("4")
+        step("continue: watch a replay", function()
+            store:save("run", won())
+            local list = io.open(st.dataDir:gsub("CrabTrials/$", "Demos/crabreplay_runs.txt"), "rb")
+            local name
+            for n in (list and list:read("a") or ""):gmatch("crabreplay_%d+_%d+_%d+") do name = n end
+            if list then list:close() end
+            if not name then st:result("SKIP", "replay", "no recording to play") return { gotoEnd = true } end
+            st.log("selftest: playing " .. name)
+            local pc = st.gamestate.localController()
+            StaticFindObject("/Script/Engine.Default__KismetSystemLibrary"):ExecuteConsoleCommand(pc, "demoplay " .. name, pc)
+            st.data.replayPolls, st.data.runs = 0, 0
+            return 0
+        end)
+        step("continue: replay", function(state)
+            seen(state)
+            if state.islandType == "None" then st.data.replayPolls = st.data.replayPolls + 1 end
+            if st.session:phase() == "run" then st.data.runs = st.data.runs + 1 end
+            if st.data.replayPolls < 32 and st.data.runs == 0 then return { again = 0.25 } end
+            local saved = store:load("run")
+            st:check(st.data.runs == 0, "watching a replay starts no run", st.data.replayPolls .. " polls in the replay")
+            st:check(saved and saved.ids[1] == ID and saved.island == st.data.island, "and leaves the saved run alone", "")
+            return { gotoEnd = true }
+        end, 40)
+    end
+
+    -- No Melee and immortal snails (debug_selftest_snail.txt): on island 1 every enemy is given a shield
+    -- and an immortal snail joins them. Melee must come back, and go again when one loses its shield.
+    if st.snailTest then
+        local SNAIL = "/Game/Blueprint/Enemy/Slug/ImmortalSnail/BP_Enemy_ImmortalSnail"
+        local function buff(name) return st.gamestate.enumValue("ECrabEnemyBuff", name) end
+        -- { enemies }, snails (living ones)
+        local function living()
+            local list, snails = {}, 0
+            for _, e in ipairs(FindAllOf("CrabEnemyC") or {}) do
+                if valid(e) and not e.bIsEliminated then
+                    local name = e:GetClass():GetFName():ToString()
+                    if name:find("ImmortalSnail", 1, true) then snails = snails + 1
+                    elseif not name:find("TargetDummy", 1, true) then list[#list + 1] = e end
+                end
+            end
+            return list, snails
+        end
+        local function meleeOff() return st.session.services.damage:isBlocked("melee") end
+        step("snail: start", function()
+            st:check(st.session:setOn("no_melee", true), "No Melee switches on", "")
+            for _, p in ipairs(st:portals()) do
+                if p:GetFName():ToString():find("NewRun", 1, true) then st:pawn():ServerInteract(p) end
+            end
+            return 1
+        end)
+        step("snail: spawn one", function(state)
+            if state.island ~= 1 or state.matchState ~= "StartedIsland" or #living() == 0 then return { again = 0.25 } end
+            st:check(meleeOff(), "melee is off with unshielded enemies around", #living() .. " enemies")
+            local class = StaticFindObject(SNAIL .. ".BP_Enemy_ImmortalSnail_C")
+            if not valid(class) then
+                LoadAsset(SNAIL)
+                class = StaticFindObject(SNAIL .. ".BP_Enemy_ImmortalSnail_C")
+            end
+            local pawn = st:pawn()
+            local l = pawn:K2_GetActorLocation()
+            local transform = { Rotation = { X = 0, Y = 0, Z = 0, W = 1 },
+                Translation = { X = l.X + 1500, Y = l.Y, Z = l.Z + 300 }, Scale3D = { X = 1, Y = 1, Z = 1 } }
+            local statics = StaticFindObject("/Script/Engine.Default__GameplayStatics")
+            statics:FinishSpawningActor(statics:BeginDeferredActorSpawnFromClass(pawn, class, transform, 1, nil), transform)
+            return 1
+        end, 60)
+        step("snail: everything shielded", function()
+            local list, snails = living()
+            for _, e in ipairs(list) do e.EnemyBuff = buff("Shielded") end   -- (again and again: new ones arrive)
+            if meleeOff() then return { again = 0.25 } end
+            st:check(#list > 0 and snails > 0, "only shielded enemies and a snail: melee is allowed",
+                #list .. " shielded, " .. snails .. " snail(s)")
+            list[1].EnemyBuff = buff("None")
+            return 2
+        end, 20)
+        step("snail: one unshielded", function()
+            local list, snails = living()
+            st:check(meleeOff(), "one enemy without a shield: melee is off again", #list .. " enemies, " .. snails .. " snail(s)")
+            return { gotoEnd = true }
+        end)
+    end
+
     -- Button-Masher (debug_selftest_masher.txt): island 1 as it is; island 2 with an item rule (the
     -- mod loots the chests itself) and Death Wish (its bonus chest must stay shut).
     if st.masherTest then

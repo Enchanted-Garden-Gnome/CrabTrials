@@ -76,8 +76,8 @@ so they're kept.
      with challenges that require one). The menu says so and won't switch the second one on.
 3. **Win the run.** That's island 28, or 56 on Diamond and Prismatic. Every challenge you had on
    gets that difficulty's medal, and a popup tells you.
-4. **Continue Run** keeps the challenges the run started with. **Dying** ends the run without a
-   medal; nothing is lost.
+4. **Continue Run** keeps the challenges the run started with, also when you go on after winning.
+   **Dying** ends the run without a medal; nothing is lost.
 
 **The chart** in each challenge's details has a row per difficulty (plus Full Flex), with that
 difficulty's medal (lit once you've won it) and:
@@ -99,7 +99,7 @@ practice). **Whole run** means it's active for the entire run.
 | Challenge | Stars | Active | What it does |
 |---|---|---|---|
 | No Shooting | ★ | Fights only | Your gun and its weapon mods can't hurt enemies (no damage, no stacks). |
-| No Melee | ★ | Fights only | Your melee and melee mods can't hurt enemies, unless every enemy left is shielded. |
+| No Melee | ★ | Fights only | Your melee and melee mods can't hurt enemies, unless every enemy left is shielded (immortal snails don't count). |
 | No Abilities | ★ | Fights only | Your ability and ability mods can't hurt enemies. |
 | Aura Rizzler | ★ | Fights only | You get Damage Aura. Your gun, melee and ability, and their mods, can't hurt enemies (melee can when every enemy left is shielded) - only perks and relics can. |
 | Ninja | ★★ | Whole run | No weapon mods (salvage only). |
@@ -149,7 +149,8 @@ can't be on with a challenge that needs a particular weapon, ability or melee.
   `%LOCALAPPDATA%\CrabChampions\Saved\CrabTrials\` (paste that into the Explorer address bar).
   The Settings tab shows the full path. Updating or reinstalling the mod doesn't touch them.
   - Versions before 1.4.0 kept them in `ue4ss/Mods/CrabTrials/data/`. The first start of 1.4.0
-    copies them over and leaves a note in the old folder.
+    copies them over and leaves a note in the old folder. That happens only once:
+    `old data copied.txt` in the save folder marks it as done.
   - The mod never writes over a records file it can't read; it moves it aside as
     `records.bad.lua` instead.
 - **Settings:** the Settings tab in the menu covers the menu key, Grounded's unstuck key and the

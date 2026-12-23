@@ -59,8 +59,11 @@ if not (DATA_DIR and writableFolder(DATA_DIR)) then
     DATA_DIR = OLD_DATA_DIR
     if not writableFolder(DATA_DIR) then log("WARNING: can't write to " .. DATA_DIR .. " - records won't be saved") end
 else
-    local copied = datadir.adopt(OLD_DATA_DIR, DATA_DIR, { "records", "run", "settings" })
-    if #copied > 0 then
+    local copied, err = datadir.adopt(OLD_DATA_DIR, DATA_DIR, { "records", "run", "settings" })
+    if not copied then
+        log("WARNING: " .. err .. " in " .. DATA_DIR .. " - using the mod's data folder until the next start")
+        DATA_DIR = OLD_DATA_DIR
+    elseif #copied > 0 then
         log("copied " .. table.concat(copied, ", ") .. " from the mod's data folder to " .. DATA_DIR)
         local note = io.open(OLD_DATA_DIR .. "RECORDS MOVED.txt", "wb")
         if note then
