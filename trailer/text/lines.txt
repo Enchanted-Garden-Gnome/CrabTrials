@@ -1,0 +1,28 @@
+title|105|CRAB TRIALS
+title|105|TOO EASY?
+title|105|PRESS F5
+title|105|NO SHOOTING
+title|105|AURA RIZZLER
+title|105|REBIND ROULETTE
+title|105|TEFLON
+title|105|SPIN CYCLE
+title|105|BUTTON-MASHER
+title|105|DEATH WISH
+title|105|NO CHEATING
+title|105|WIN MEDALS
+title|105|36 CHALLENGES
+title|105|STACK THEM
+text|50|36 CHALLENGES AND COUNTING
+text|50|Pick one, or stack several
+text|50|Your gun does nothing
+text|50|Only perks and relics do damage
+text|50|New movement keys on every island
+text|50|Take 1000 damage and you die
+text|50|Spiral Shot. Chaotic Shot. Good luck.
+text|50|Your rewards are auto-looted
+text|50|Every island is a Death Wish island
+text|50|Banned items can't be picked up
+text|50|From Bronze to Prismatic
+text|50|A MOD FOR CRAB CHAMPIONS
+text|50|Needs UE4SS 4.0.0
+text|50|Easy ones, brutal ones, and everything between

@@ -333,6 +333,7 @@ CrabTrials/Scripts/
 tests/              unit tests (Lua, run through Python + lupa)
 tools/              deploy.sh (copy the mod into the game), package.py (build the release zip)
                     and in-game check scripts
+trailer/            films the mod in the game and builds the trailer and the Nexus page pictures (see its README)
 docs/               adding-challenges.md (the full guide to making challenges)
 ```
 
@@ -364,7 +365,7 @@ Bug reports, new challenges and fixes are welcome.
   pull request.
 - **Releases** are automatic: bump the version in `CrabTrials/Scripts/version.lua` and add a
   `## <version>` section to `CHANGELOG.md`. When that reaches `main`, GitHub runs the tests,
-  builds the zip (`tools/package.py`) and publishes it on the Releases page.
+  builds the zip (`tools/package.py`), publishes it on the Releases page and uploads it to Nexus Mods.
 
 ## Changes
 
