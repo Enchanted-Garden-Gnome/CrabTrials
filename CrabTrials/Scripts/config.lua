@@ -58,7 +58,7 @@ return {
         SlowProjectileSpeed = 12000,
         Shots = { "Spiral Shot", "Chaotic Shot" },   -- weapon mods given while switched on
     },
-    -- Teflon: taking more than this much damage in a run kills you.
+    -- Teflon: taking more than this much damage to your health in a run kills you (armor hits don't count).
     Teflon = {
         DamageLimit = 1000,
         Banned = { weapon = "Lightning Scepter", ability = "Grappling Hook", melee = "Hammer" },

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.2 (2026-12-27)
+
+- **Teflon** only counts damage to your health. Damage absorbed by armor plates no longer uses up
+  the bar, also after continuing a run.
+
 ## 1.4.1 (2026-12-23)
 
 - **Fix: a continued run could get challenges it never had**, and a false medal with them. After a

@@ -169,4 +169,27 @@ t.test("win, lobby, restart with an old data/run.lua, continue: the run keeps it
     t.eq(env.session:onIds(), {})
 end)
 
+t.test("what a challenge keeps (ctx.run.keep) is saved with the run and handed back when it's continued", function()
+    local c, keep = spy("a"), nil
+    c.activate = function(ctx) keep = ctx.run.keep end
+    local env = F.newSession({ c })
+    env.session:update(lobby())
+    env.session:setOn("a", true)
+    env.session:update(S("NewRun", "PortalCountdown", 0, "Prismatic"))
+    t.eq(keep, {})
+    env.session:update(S("Arena", "StartedIsland", 1, "Prismatic"))
+    keep.hits = 3
+    env.session:update(S("Arena", "ClearedIsland", 1, "Prismatic"))
+    t.eq(env.store:peek("run").keep, { a = { hits = 3 } })
+    keep.hits = 4
+    env.session:update(S("Arena", "StartedIsland", 2, "Prismatic"))
+    keep = nil
+    continue(env, 2)
+    t.eq(keep, { hits = 4 })
+    -- a new run starts with nothing kept
+    env.session:update(lobby())
+    env.session:update(S("NewRun", "PortalCountdown", 0, "Prismatic"))
+    t.eq(keep, {})
+end)
+
 return t.run()

@@ -12,7 +12,7 @@ local RUNS = {
 }
 
 local function newServices()
-    local env = { wants = {}, meterShown = false }
+    local env = { wants = {}, hitListeners = {}, meterShown = false }
     local _, loadout = require("lib.fakeloadout").new()
     env.services = {
         items = require("core.itemrules").new(),
@@ -28,6 +28,8 @@ local function newServices()
         player = {
             damageTaken = function() return 0 end, isDead = function() return false end,
             kill = function() end, stopKill = function() end,
+            onHit = function(_, owner, fn) env.hitListeners[owner] = fn end,
+            offHit = function(_, owner) env.hitListeners[owner] = nil end,
         },
         meter = { show = function() env.meterShown = true end, hide = function() env.meterShown = false end },
         randomizer = { trigger = function() return true end },
@@ -45,6 +47,7 @@ local function leftovers(env)
     if not s.controls:isEmpty() then out[#out + 1] = "control claims" end
     if not s.watch:isEmpty() then out[#out + 1] = "watchers" end
     if next(env.wants) ~= nil then out[#out + 1] = "loadout wants" end
+    if next(env.hitListeners) ~= nil then out[#out + 1] = "hit listeners" end
     if env.meterShown then out[#out + 1] = "the meter" end
     return out
 end

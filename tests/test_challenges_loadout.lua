@@ -103,6 +103,8 @@ local function newEnv(opts)
             isDead = function() return env.dead end,
             kill = function() env.kills = env.kills + 1 end,
             stopKill = function() env.stopped = env.stopped + 1 end,
+            onHit = function(_, owner, fn) env.hitOwner, env.onHit = owner, fn end,
+            offHit = function(_, owner) if owner == env.hitOwner then env.onHit = nil end end,
         },
         meter = {
             show = function(_, left, limit) env.meter = { left = left, limit = limit } end,
@@ -357,6 +359,28 @@ t.test("Teflon's bar counts down and the player dies once damage passes the limi
     t.eq(env.watch:isEmpty(), true)
     t.eq(env.items:isEmpty(), true)
     t.eq(env.wants.teflon, nil)
+end)
+
+t.test("Teflon only counts damage to your health, also after continuing the run", function()
+    local c = load("teflon")
+    local limit = config.Teflon.DamageLimit
+    local env = newEnv()
+    local run = { isNew = true, restored = false, difficulty = "Gold", keep = {} }
+    session.activateEffect(c, ctx(env, c, run))
+    local function hit(damage, armor)
+        env.damage = env.damage + damage
+        env.onHit(env.damage, armor)
+        env.watch:run({})
+    end
+    hit(limit * 2, true)
+    t.eq({ env.meter.left, env.kills }, { limit, 0 })
+    hit(150, false)
+    t.eq(env.meter.left, limit - 150)
+    session.deactivateEffect(c, ctx(env, c, run))
+    t.eq(env.onHit, nil)
+    session.activateEffect(c, ctx(env, c, { isNew = false, restored = true, difficulty = "Gold", keep = run.keep }))
+    env.watch:run({})
+    t.eq({ env.meter.left, env.kills }, { limit - 150, 0 })
 end)
 
 t.test("Teflon on a continued run counts the game's restored damage and doesn't re-equip", function()

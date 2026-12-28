@@ -120,7 +120,7 @@ practice). **Whole run** means it's active for the entire run.
 | Gangster | ★ | Whole run | Minigun only (needed to start; other weapons locked). Speed items and Speed portals come first. |
 | Spin Cycle | ★★ | Whole run | You get Spiral Shot and Chaotic Shot. Slow weapons only (needed to start; fast ones locked). Those shots come first in chests, and portals stay locked while one is left on the island. |
 | Crab Bender | ★★ | Whole run | Elemental weapon mods only (you need one to start; others are salvage only). Elemental portals come first. |
-| Teflon | ★★★ | Whole run | Taking 1000 damage in total kills you (bar above your health). Can't start with Lightning Scepter, Grappling Hook or Hammer; Ring Of Gravity is salvage only. |
+| Teflon | ★★★ | Whole run | Taking 1000 damage to your health in total kills you (bar above it). Armor hits don't count. Can't start with Lightning Scepter, Grappling Hook or Hammer; Ring Of Gravity is salvage only. |
 | Spiritualist | ★ | Whole run | Use up every totem (except Reroll) before the portals open. |
 | Spendthrift | ★ | Whole run | On shop islands, portals stay locked while you can still afford a shop item or paid totem. |
 | Specialist | ★★ | Whole run | Needs the Locked Slots modifier, and you can't buy slots. |
@@ -305,7 +305,7 @@ deactivate = function() end,
 totem for the player (it returns `false` if the game isn't ready yet). See Randomizer.
 
 **Counters and limits:** `ctx.services.watch:add(id, fn)` runs `fn(state)` on every game poll
-during the run. `ctx.services.player` gives `damageTaken()` and `kill()`, and
+during the run. `ctx.services.player` gives `damageTaken()`, `onHit()` and `kill()`, and
 `ctx.services.meter:show(left, limit)` draws a bar. Teflon uses all three.
 
 **Settings** such as lists of names and numbers belong in `config.lua`, not in the challenge file.

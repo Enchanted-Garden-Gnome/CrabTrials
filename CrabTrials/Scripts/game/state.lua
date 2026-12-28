@@ -5,6 +5,7 @@ local gamestate = {}
 -- Live order (dumped from the game, Dec 2026); used only if the live enum can't be read.
 local FALLBACK_ENUMS = {
     ECrabCurrencyType = { "Crystal", "Key", "Health", "MaxHealth" },
+    ECrabDamageHitType = { "None", "Armor", "ArmorBreak", "Health", "Crit", "Elimination" },
     ECrabDamageType = { "None", "Radial", "Ability", "Melee", "Lesser", "Knockback", "DOT", "Ice", "Fire",
         "Lightning", "Arcane", "Hazard", "Unblockable" },
     ECrabDifficultyModifier = { "Nightmare", "UltraChaos", "AmbushingElites", "BuffedEnemies", "LockedSlots",

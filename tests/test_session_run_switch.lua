@@ -37,7 +37,7 @@ t.test("a new run gives effects ctx.run with isNew = true", function()
     env.session:update(LOBBY)
     env.session:setOn("r", true)
     env.session:update(S("NewRun", "PortalCountdown", 0, "Gold"))
-    t.eq(c.seen, { { "on", { isNew = true, restored = false, difficulty = "Gold" } } })
+    t.eq(c.seen, { { "on", { isNew = true, restored = false, difficulty = "Gold", keep = {} } } })
 end)
 
 t.test("a continued run gives ctx.run with isNew = false and restored = true", function()
@@ -47,7 +47,7 @@ t.test("a continued run gives ctx.run with isNew = false and restored = true", f
     local env = F.newSession({ c }, store)
     env.session:update(S("Lobby", "WaitingToStart", 0, "Ruby"))
     env.session:update(S("ContinueRun", "PortalCountdown", 0, "Ruby"))
-    t.eq(c.seen, { { "on", { isNew = false, restored = true, difficulty = "Ruby" } } })
+    t.eq(c.seen, { { "on", { isNew = false, restored = true, difficulty = "Ruby", keep = {} } } })
 end)
 
 t.test("deactivate also gets ctx.run", function()
@@ -57,7 +57,7 @@ t.test("deactivate also gets ctx.run", function()
     env.session:setOn("r", true)
     env.session:update(S("Arena", "StartedIsland", 1, "Gold"))
     env.session:update(LOBBY)
-    t.eq(c.seen[2], { "off", { isNew = true, restored = false, difficulty = "Gold" } })
+    t.eq(c.seen[2], { "off", { isNew = true, restored = false, difficulty = "Gold", keep = {} } })
 end)
 
 ------------------------------------------------------------------------

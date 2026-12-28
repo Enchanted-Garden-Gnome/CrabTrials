@@ -261,6 +261,7 @@ function Session:saveRun()
         victory = self.run.victory,
         credited = credited,
         fullFlex = self.run.fullFlex == true,
+        keep = self.run.keep,            -- what its challenges want to remember (ctx.run.keep), by id
         island = self.run.savedIsland,   -- the island the run is on (nil until its first one is up)
     })
 end
@@ -283,7 +284,7 @@ function Session:startNewRun(state)
         if self.selection[c.id] then ids[#ids + 1] = c.id end
     end
     self.run = { difficulty = state.difficulty, ids = ids, restored = false, victory = false, credited = {}, active = {},
-        fullFlex = self:isFullFlex(state), isNew = true }
+        fullFlex = self:isFullFlex(state), isNew = true, keep = {} }
     self:saveRun()
     if #ids > 0 then
         for _, id in ipairs(ids) do
@@ -313,6 +314,7 @@ function Session:continueRun(state)
     self.run = {
         difficulty = state.difficulty, ids = ids, restored = true,
         victory = saved.victory == true, credited = credited, active = {}, fullFlex = saved.fullFlex == true,
+        keep = type(saved.keep) == "table" and saved.keep or {},
         savedIsland = tonumber(saved.island), unchecked = true,   -- see checkContinued
     }
     self.log(string.format("continued run on %s with %d saved challenge(s)", tostring(state.difficulty), #ids))
@@ -376,8 +378,10 @@ function Session:callEffect(challenge, which, state)
         return
     end
     local run = self.run
+    if type(run.keep[challenge.id]) ~= "table" then run.keep[challenge.id] = {} end
     local ctx = { log = self.log, notify = self.notify, state = state, services = self.services, challenge = challenge,
-        run = { isNew = run.isNew == true, restored = run.restored == true, difficulty = run.difficulty } }
+        run = { isNew = run.isNew == true, restored = run.restored == true, difficulty = run.difficulty,
+            keep = run.keep[challenge.id] } }
     local ok, err = pcall(fn, challenge, ctx)
     if not ok then
         self.log(string.format("challenge %s %s failed: %s", challenge.id, which, tostring(err)))
@@ -594,7 +598,10 @@ function Session:update(state)
     -- Only the poll where the island first becomes cleared counts, with that poll's island.
     local justCleared = state.matchState == "ClearedIsland" and self.run.lastMatch ~= "ClearedIsland"
     self.run.lastMatch = state.matchState
-    if justCleared then self:checkCompletion(state) end
+    if justCleared then
+        self:saveRun()   -- what the challenges keep, up to the end of the island
+        self:checkCompletion(state)
+    end
 end
 
 return session

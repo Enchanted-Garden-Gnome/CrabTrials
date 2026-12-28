@@ -1,8 +1,9 @@
 --[[
     Teflon.
       - Damage budget: its own health bar (above the game's) shows how much damage you can still take
-        (core/damagelimit.lua explains how continued runs are counted). Going past the limit
-        kills you (ctx.services.player:kill, retried every second while you're still alive).
+        (core/damagelimit.lua explains how continued runs are counted). Damage absorbed by armor
+        doesn't count. Going past the limit kills you (ctx.services.player:kill, retried every
+        second while you're still alive).
       - Loadout: you can't start a run with the banned weapon / ability / melee equipped
         (start requirement). Ring Of Gravity is salvage-only if it shows up.
 --]]
@@ -34,7 +35,7 @@ local salvageText = #config.Teflon.SalvageOnly == 0 and "" or
 return {
     id = "teflon",
     name = "Teflon",
-    description = "Taking " .. LIMIT .. " damage in total kills you (bar above your health). Can't start with "
+    description = "Taking " .. LIMIT .. " damage to your health in total kills you (bar above it). Armor hits don't count. Can't start with "
         .. orList(bannedNames) .. salvageText .. ".",
     scope = "whole_run",
     stars = 3,
@@ -59,9 +60,10 @@ return {
         end)
         local budget = damagelimit.new(LIMIT, 4)
         local start = s.player:damageTaken()
-        budget:start(ctx.run.isNew, start)
+        budget:start(ctx.run.isNew, start, ctx.run.keep)
         ctx.log(string.format("Teflon: counting damage from %s (%s run)", tostring(start),
             ctx.run.isNew and "new" or "continued"))
+        s.player:onHit(id, function(taken, armor) budget:hit(taken, armor) end)
         local lastLeft
         s.watch:add(id, function()
             local taken = s.player:damageTaken()
@@ -80,6 +82,7 @@ return {
         local s = ctx.services
         s.items:remove(ctx.challenge.id)
         s.watch:remove(ctx.challenge.id)
+        s.player:offHit(ctx.challenge.id)
         s.meter:hide()
         s.player:stopKill()
     end,

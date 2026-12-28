@@ -109,6 +109,10 @@ is skipped. The reason goes to `ue4ss/UE4SS.log`; search for `CrabTrials`.
   - Everything deactivates when the run ends: death, win, or back to the lobby.
 - **Continued runs:** a continued run restores its challenges, and `ctx.run.isNew` is `false`.
   Give items or roll loadouts only when `ctx.run.isNew` is true.
+  `ctx.run.keep` is a table of your own that's saved with the run and handed back when it's
+  continued. It starts empty; change it in place (only strings, numbers, booleans and tables). It's
+  written at the start and end of every island. Continue Run can go back up to three islands, so
+  what you keep may be ahead of the run. See Teflon (`core/damagelimit.lua`).
 
 **What `ctx` contains** depends on the callback. Every `ctx` has `ctx.challenge` (your table),
 `ctx.log(text)` (writes to UE4SS.log), `ctx.notify(text)` (in-game chat) and `ctx.services`
@@ -118,7 +122,7 @@ is skipped. The reason goes to `ue4ss/UE4SS.log`; search for `CrabTrials`.
 |---|---|
 | `onSwitch`, `canStart` | nothing else: no `state`, no `run` |
 | `activate` / `deactivate` in the lobby (`lobby = true`) | `state = {}` and `run = { isNew = false, restored = false, lobby = true }` (no `difficulty`) |
-| `activate` / `deactivate` / `onIsland` in a run | the polled `state` (`state.island`, `state.matchState`, `state.islandType`) and `run = { isNew, restored, difficulty }` |
+| `activate` / `deactivate` / `onIsland` in a run | the polled `state` (`state.island`, `state.matchState`, `state.islandType`) and `run = { isNew, restored, difficulty, keep }` |
 
 **Always use `ctx.challenge.id` as the owner.** Every service remembers what each owner asked
 for, so `deactivate` can remove exactly that with `remove(id)` or `release(id)`:
@@ -324,7 +328,9 @@ watch:add(owner, function(state) … end)   -- called every poll while the run i
 watch:remove(owner)
 ```
 
-- **`services.player`:** `damageTaken()`, `isDead()`, `kill()` (kills through armor and one-shot
+- **`services.player`:** `damageTaken()` (the game's counter, armor included), `isDead()`,
+  `onHit(owner, fn)` / `offHit(owner)` (`fn(damageTaken, armor)` after every hit on you, `armor` is
+  true when a plate absorbed it), `kill()` (kills through armor and one-shot
   protection), `stopKill()`.
 - **`services.meter`:** `show(left, limit)` and `hide()` for a health-style bar above the game's
   own.

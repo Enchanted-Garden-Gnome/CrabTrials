@@ -78,10 +78,11 @@ end
 
 -- Deal damage to any actor through the game's own damage path (same trick as Teflon's kill:
 -- an empty ServerDealDamage call whose array our pre-hook fills in).
-function Selftest:hit(target, damage, typeName)
+-- by (optional): who deals it (the player if left out).
+function Selftest:hit(target, damage, typeName, by)
     local pawn = self:pawn()
     if not (pawn and valid(target)) then return false end
-    self.hitQueue = { target = target, damage = damage, type = self.gamestate.enumValue("ECrabDamageType", typeName or "Unblockable") }
+    self.hitQueue = { target = target, damage = damage, by = by, type = self.gamestate.enumValue("ECrabDamageType", typeName or "Unblockable") }
     local ok, err = pcall(function() pawn:ServerDealDamage({}) end)
     self.hitQueue = nil
     if not ok then self.log("selftest hit failed: " .. tostring(err)) end
@@ -96,7 +97,7 @@ function Selftest:onDealDamage(param)
     local _ = value[1]
     local info = value[1]
     info.DamagedActor = q.target
-    info.DamagingC = self:pawn()
+    info.DamagingC = q.by or self:pawn()
     info.Damage = q.damage
     if q.type then info.CrabDamageType = q.type end
 end
@@ -1235,6 +1236,66 @@ function Selftest:buildSteps()
             st:check(meleeOff(), "one enemy without a shield: melee is off again", #list .. " enemies, " .. snails .. " snail(s)")
             return { gotoEnd = true }
         end)
+    end
+
+    -- Teflon and armor (debug_selftest_armor.txt): real hits on island 1, with and without plates.
+    if st.armorTest then
+        local LIMIT = require("config").Teflon.DamageLimit
+        local list, lost = {}, 0
+        local function near(a, b) return math.abs(a - b) <= 1 end   -- (the counter is in whole numbers)
+        step("armor: start", function()
+            st:check(st.session:setOn("teflon", true), "Teflon switches on", "")
+            for _, p in ipairs(st:portals()) do
+                if p:GetFName():ToString():find("NewRun", 1, true) then st:pawn():ServerInteract(p) end
+            end
+            return 1
+        end)
+        step("armor: island 1", function(state)
+            if state.island ~= 1 or state.matchState ~= "StartedIsland" or #(FindAllOf("CrabEnemyC") or {}) == 0 then
+                return { again = 0.25 }
+            end
+            st.player:onHit(OWNER, function(taken, armor) list[#list + 1] = { taken = taken, armor = armor } end)
+            return 0
+        end, 60)
+        -- plates to put on first, damage of the hit (the game scales it by difficulty), does armor take it:
+        -- chip the first plate, break it, break the second, hit health, chip a new plate
+        for _, case in ipairs({ { 2, 40, true }, { nil, 500, true }, { nil, 500, true }, { nil, 50, false }, { 1, 30, true } }) do
+            local plates, damage, armor = table.unpack(case)
+            step("armor: hit for " .. damage, function()
+                -- the enemies stand still, so only the test's own hits land
+                local enemy
+                for _, e in ipairs(FindAllOf("CrabEnemyC") or {}) do
+                    if valid(e) then e.CustomTimeDilation = 0.0001 enemy = e end
+                end
+                local pawn = st:pawn()
+                pawn.bIsInvulnerable = false
+                local h = pawn.HC.HealthInfo
+                if plates then h.CurrentArmorPlates, h.CurrentArmorPlateHealth = plates, 100 end
+                local before, health, plate, count = st.player:damageTaken(), h.CurrentHealth, h.CurrentArmorPlateHealth,
+                    h.CurrentArmorPlates
+                local n = #list
+                st:hit(pawn, damage, "Radial", enemy)
+                local heard = list[n + 1] or {}
+                h = pawn.HC.HealthInfo
+                local broke = h.CurrentArmorPlates < count
+                local offPlate = armor and plate - (broke and 0 or h.CurrentArmorPlateHealth) or 0
+                local offHealth = health - h.CurrentHealth
+                lost = lost + offHealth
+                st:check(#list == n + 1 and heard.armor == armor and (offHealth == 0) == armor
+                    and near(heard.taken - before, offPlate + offHealth), "hit for " .. damage,
+                    string.format("%d heard, armor %s, counter %s -> %s, health %.0f -> %.0f, plates %d (%.0f)", #list - n,
+                        tostring(heard.armor), before, tostring(heard.taken), health, h.CurrentHealth, h.CurrentArmorPlates,
+                        h.CurrentArmorPlateHealth))
+                return 0.6
+            end)
+            step("armor: the bar", function()
+                local bar = st.damageMeter.state or {}
+                st:check(bar.left and near(bar.left, LIMIT - lost) and bar.limit == LIMIT, "the bar after it",
+                    tostring(bar.left) .. " / " .. tostring(bar.limit))
+                return 0
+            end)
+        end
+        step("armor: end", function() st.player:offHit(OWNER) return { gotoEnd = true } end)
     end
 
     -- Button-Masher (debug_selftest_masher.txt): island 1 as it is; island 2 with an item rule (the

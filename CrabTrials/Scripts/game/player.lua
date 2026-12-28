@@ -4,6 +4,12 @@
     damageTaken(): ACrabPS.DamageTaken (the run's damage taken, int32; restored from the game's
     auto-save when a run is continued).
 
+    onHit(owner, fn) / offHit(owner): fn(damageTaken, armor) after every hit that hurts the local
+    player, armor = true when a plate absorbed it. A plate takes a whole hit (what's left of the hit
+    when the plate breaks is lost), so a hit is either armor or health, never both. The game adds
+    the hit to DamageTaken first and then tells the player with ClientOnTookDamage, which is hooked
+    here. The one hit it doesn't tell about is the one that eliminates you.
+
     kill(): there's no "die now" function we can call from Lua, and ServerDealDamage takes a
     TArray<FCrabDamageInfo> that UE4SS 4.0 can't build from a Lua table (it hands the game an
     empty array). So the kill is done in layers, each logged:
@@ -24,12 +30,13 @@ Player.__index = Player
 local player = {}
 
 local DEAL_DAMAGE = "/Script/CrabChampions.CrabPlayerC:ServerDealDamage"
+local TOOK_DAMAGE = "/Script/CrabChampions.CrabPC:ClientOnTookDamage"
 local LETHAL = 10000000
 
 -- opts: { gamestate, log }
 function player.new(opts)
     return setmetatable({ gamestate = opts.gamestate, log = opts.log, doomed = false, attempts = 0,
-        lethalHits = 0, wantSelfHit = false }, Player)
+        lethalHits = 0, wantSelfHit = false, listeners = {}, hitErrors = 0 }, Player)
 end
 
 local function valid(obj) return obj ~= nil and obj:IsValid() end
@@ -45,6 +52,17 @@ function Player:damageTaken()
     local ps = self:playerState()
     if not ps then return nil end
     return tonumber(ps.DamageTaken)
+end
+
+function Player:onHit(owner, fn) self.listeners[owner] = fn end
+function Player:offHit(owner) self.listeners[owner] = nil end
+
+function Player:tookDamage(controller, hitType)
+    local pc = self.gamestate.localController()
+    if not (pc and controller:GetAddress() == pc:GetAddress()) then return end   -- another player's hit
+    local kind = self.gamestate.enumName("ECrabDamageHitType", hitType)
+    local taken = self:damageTaken()
+    for _, fn in pairs(self.listeners) do fn(taken, kind == "Armor" or kind == "ArmorBreak") end
 end
 
 -- No pawn (spectating after death) counts as dead.
@@ -137,8 +155,16 @@ function Player:onDealDamage(...)
     end
 end
 
--- Registers the ServerDealDamage pre-hook (returns at once unless a kill is pending).
+-- Registers the hooks. They return at once unless a kill is pending / someone listens for hits.
 function Player:install()
+    RegisterHook(TOOK_DAMAGE, function(context, hitType)
+        if next(self.listeners) == nil then return end
+        local ok, err = pcall(function() self:tookDamage(context:get(), hitType:get()) end)
+        if not ok then
+            self.hitErrors = self.hitErrors + 1
+            if self.hitErrors <= 3 then self.log("hit hook error: " .. tostring(err)) end
+        end
+    end)
     RegisterHook(DEAL_DAMAGE, function(context, ...)
         if not self.doomed then return end
         local ok, err = pcall(self.onDealDamage, self, ...)
