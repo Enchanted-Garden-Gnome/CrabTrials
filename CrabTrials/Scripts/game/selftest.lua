@@ -1298,6 +1298,78 @@ function Selftest:buildSteps()
         step("armor: end", function() st.player:offHit(OWNER) return { gotoEnd = true } end)
     end
 
+    -- Keys (debug_selftest_keys.txt): under Iridia's Hell, which locks everything, a spawned key chest
+    -- must be opened for you and its key must be yours to take. (The key counts: back up your saves.)
+    if st.keysTest then
+        local CHEST = "/Game/Blueprint/Chest/BP_Chest_Key"
+        local chest, key, had
+        step("keys: start", function()
+            st:check(st.session:setOn("iridias_hell", true), "Iridia's Hell switches on", "")
+            for _, p in ipairs(st:portals()) do
+                if p:GetFName():ToString():find("NewRun", 1, true) then st:pawn():ServerInteract(p) end
+            end
+            return 1
+        end)
+        step("keys: spawn a key chest", function(state)
+            if state.island ~= 1 or state.matchState ~= "StartedIsland" then return { again = 0.5 } end
+            local class = StaticFindObject(CHEST .. ".BP_Chest_Key_C")
+            if not valid(class) then
+                LoadAsset(CHEST)
+                class = StaticFindObject(CHEST .. ".BP_Chest_Key_C")
+            end
+            local pawn = st:pawn()
+            local l = pawn:K2_GetActorLocation()
+            local transform = { Rotation = { X = 0, Y = 0, Z = 0, W = 1 },
+                Translation = { X = l.X + 300, Y = l.Y, Z = l.Z }, Scale3D = { X = 1, Y = 1, Z = 1 } }
+            local statics = StaticFindObject("/Script/Engine.Default__GameplayStatics")
+            chest = statics:BeginDeferredActorSpawnFromClass(pawn, class, transform, 1, nil)
+            pcall(function() chest.ChestInfo.OwningPS = st:ps() end)
+            statics:FinishSpawningActor(chest, transform)
+            had = tonumber(st:ps().Keys) or 0
+            local facts = st.worldGame:targetFacts(chest)
+            st:check(facts.lootPool == "KeyChest", "the chest reads as a key chest", tostring(facts.lootPool))
+            st:check(st.worldGame:interactBlock(chest) == nil, "the key chest isn't locked", "")
+            return 1
+        end, 90)
+        step("keys: clear island 1", function(state)
+            if state.matchState == "ClearedIsland" then st.data.t = 0 return 0 end
+            for _, e in ipairs(FindAllOf("CrabEnemyC") or {}) do
+                if valid(e) and not e.bIsEliminated then st:hit(e, 10000000, "Unblockable") end
+            end
+            return { again = 0.75 }
+        end, 120)
+        step("keys: chests emptied", function()
+            st.data.t = st.data.t + 0.5
+            if (#st:portals() == 0 or chest.SpawnedPickups:GetArrayNum() == 0) and st.data.t < 20 then return { again = 0.5 } end
+            local n, off, others = 0, 0, 0
+            chest.SpawnedPickups:ForEach(function(_, e) key = e:get() n = n + 1 end)
+            for _, c in ipairs(FindAllOf("CrabChest") or {}) do
+                if valid(c) and c:GetAddress() ~= chest:GetAddress() then
+                    c.SpawnedPickups:ForEach(function(_, e)
+                        others = others + 1
+                        if isGone(e:get()) then off = off + 1 end
+                    end)
+                end
+            end
+            st:check(#st:portals() > 0, "the portals open", "")
+            st:check(n == 1, "the key chest was opened for you", n .. " item(s)")
+            st:check(others > 0 and off == others, "the other chests' items are gone", off .. " of " .. others)
+            return 2
+        end, 40)
+        step("keys: take it", function()
+            local facts = st.items:factsFor(key, "Arena") or {}
+            st:check(not isGone(key), "the key is still there", string.format("%s [%s]", tostring(facts.name), tostring(facts.lootPool)))
+            st:check(st.worldGame:interactBlock(key) == nil, "and isn't locked", "")
+            st:pawn():ServerInteract(key)
+            return 1
+        end)
+        step("keys: taken", function()
+            local now = tonumber(st:ps().Keys) or 0
+            st:check(now > had, "you got the key", had .. " -> " .. now)
+            return { gotoEnd = true }
+        end)
+    end
+
     -- Button-Masher (debug_selftest_masher.txt): island 1 as it is; island 2 with an item rule (the
     -- mod loots the chests itself) and Death Wish (its bonus chest must stay shut).
     if st.masherTest then

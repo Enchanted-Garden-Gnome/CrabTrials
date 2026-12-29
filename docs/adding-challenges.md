@@ -150,6 +150,8 @@ items:remove(owner)
 ```
 
 **Rules**
+- Keys are always allowed and key chests are never locked, whatever your rules return
+  (`core/keys.lua`), so you don't need an exception for them.
 - The verdict is `"salvage"` (salvage-only), `"locked"`, or `nil` (allowed). The strictest rule
   across all challenges wins.
 - `reason` is optional and short, e.g. `"no weapon mods"`. Messages and prompts become
@@ -202,8 +204,8 @@ first"). The part before the colon goes into the prompt: "CAN'T ENTER (SPIRITUAL
 |---|---|
 | `portal` | `dest` (ECrabIslandType), `pool` (ECrabLootPool, the reward) |
 | `totem` | `totemType` (ECrabTotemType), `cost`, `exploded` |
-| `chest` | `cost` |
-| `pickup` | `cost` (more than 0 means a shop item), `currency` (ECrabCurrencyType) |
+| `chest` | `cost`, `lootPool` (ECrabLootPool) |
+| `pickup` | `cost` (more than 0 means a shop item), `currency` (ECrabCurrencyType), `lootPool` |
 
 **What `world` offers.** Each list is built only if your rule asks for it:
 - `world.island`
@@ -225,7 +227,7 @@ mod's own auto-loot.
 | `worldrules.totemsFirst(msg, except)` | Portals stay locked while an unused totem exists (`except = { Reroll = true }`). |
 | `worldrules.spendFirst(label)` | On shops, portals stay locked while you can afford a shop item or paid totem. The message is "`label`: you can still afford ... - spend it first". |
 | `worldrules.lockKinds(msg, kinds, opts)` | Locks whole kinds: `{ totem = true, chest = true, pickup = true }`. Use `opts.exceptIslands = { Shop = true }` to exempt islands. |
-| `worldrules.lockPaid(msg)` | Locks shop items and totems priced in crystals, and chests with any price (key chests too). Health-priced shop items stay allowed. |
+| `worldrules.lockPaid(msg)` | Locks shop items and totems priced in crystals, and chests with any price (also ones that cost keys). Health-priced shop items stay allowed. |
 
 **Action flags and wishes**
 

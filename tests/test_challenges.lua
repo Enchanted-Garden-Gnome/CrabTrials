@@ -150,6 +150,25 @@ t.test("BFF Tony: everything outside shops is salvage-only, shops are normal", f
     t.eq(v({ island = "Shop" }), "allowed")
 end)
 
+t.test("no challenge keeps you from taking keys or opening key chests", function()
+    local _, list = loadReal()
+    for _, c in ipairs(list) do
+        local items, world = itemrules.new(), require("core.worldrules").new()
+        local ctx = ctxWith(blocklist.new(config.DamageTypes), items, c)
+        ctx.services.world = world
+        pcall(c.activate, ctx)   -- (some need the game; their item rules are what counts here)
+        -- as read in the game: Key [Consumable/Common/None/KeyChest]
+        for name, rarity in pairs({ ["Key"] = "Common", ["Double Key"] = "Epic", ["Quad Key"] = "Legendary" }) do
+            for _, group in ipairs({ "chest", "ground" }) do
+                t.eq((items:verdict(item({ category = "Consumable", rarity = rarity, lootPool = "KeyChest", name = name,
+                    island = "Elite", group = group, siblings = { item({ lootPool = "Speed" }), item({ rarity = "Greed" }) } }))),
+                    "allowed", c.id .. " " .. name)
+            end
+        end
+        t.eq(world:check({ kind = "chest", cost = 0, lootPool = "KeyChest" }, { island = "Elite" }), nil, c.id)
+    end
+end)
+
 t.test("item challenges remove their rule when switched off", function()
     for _, id in ipairs({ "ninja", "peasant", "tamotoa", "bff_tony" }) do
         local v, items, ctx, challenge = verdictsFor(id)

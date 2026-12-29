@@ -96,6 +96,8 @@ seconds, 3 times per island. You can change both on the Settings tab.
 **Fights only** means it's only active while you're fighting an island (and in the lobby, for
 practice). **Whole run** means it's active for the entire run.
 
+**Keys are never blocked:** whatever is switched on, you can open key chests and take the keys.
+
 | Challenge | Stars | Active | What it does |
 |---|---|---|---|
 | No Shooting | ★ | Fights only | Your gun and its weapon mods can't hurt enemies (no damage, no stacks). |
@@ -105,7 +107,7 @@ practice). **Whole run** means it's active for the entire run.
 | Ninja | ★★ | Whole run | No weapon mods (salvage only). |
 | Peasant | ★★ | Whole run | Common items only: anything rarer is salvage only. Consumables are fine. |
 | Tamotoa | ★★ | Whole run | No Common items (salvage only). Consumables are fine. |
-| BFF Tony | ★★★ | Whole run | Outside shops, every item is salvage only. Shops work normally. |
+| BFF Tony | ★★★ | Whole run | Outside shops, every item except keys is salvage only. Shops work normally. |
 | Oh Health | ★ | Whole run | Health first: while a chest holds a health item its other items are locked, and Health portals lock the other portals. |
 | Greedy | ★ | Whole run | Greed and Economy first: while a chest holds one its other items are locked, Greed and Economy portals lock the others, and portals stay locked while one is left on the island. |
 | Lumbering | ★★ | Whole run | No Speed items (salvage only). Big Shot, Ring of Power and Ring of Tankiness come first in chests, and portals stay locked while one is left on the island. |
@@ -124,14 +126,14 @@ practice). **Whole run** means it's active for the entire run.
 | Spiritualist | ★ | Whole run | Use up every totem (except Reroll) before the portals open. |
 | Spendthrift | ★ | Whole run | On shop islands, portals stay locked while you can still afford a shop item or paid totem. |
 | Specialist | ★★ | Whole run | Needs the Locked Slots modifier, and you can't buy slots. |
-| Miser | ★★ | Whole run | No spending: crystal-priced shop items and totems and all paid chests (key chests too) are locked, and no dropping items. |
+| Miser | ★★ | Whole run | No spending: crystal-priced shop items and totems and all paid chests (also ones that cost keys) are locked, and no dropping items. |
 | Fragile | ★★ | Whole run | Health rocks can't be broken, and anything that changes your max health is salvage only. |
-| Iridia's Pain | ★★★ | Whole run | Outside shops every item is salvage only. Totems are locked and health rocks can't be broken. |
-| Iridia's Hell | ★★★★ | Whole run | Nothing can be taken, salvaged or bought, chests and totems are locked (reward chests are emptied for you), and health rocks can't be broken. |
+| Iridia's Pain | ★★★ | Whole run | Outside shops, every item except keys is salvage only. Totems are locked and health rocks can't be broken. |
+| Iridia's Hell | ★★★★ | Whole run | Nothing except keys can be taken, salvaged or bought, chests and totems are locked (reward chests are emptied for you), and health rocks can't be broken. |
 | Button-Masher | ★ | Whole run | Reward chests and items on the ground are auto-looted the moment an island is cleared. Shops are left alone. |
 | Realist | ★★ | Whole run | Military weapons only (needed to start; others locked). Enhancement and extra-projectile mods are salvage only, and Enhancement totems are locked. |
 | Dragon's Hoard | ★★★ | Whole run | You start with every Greed relic. |
-| Looter Shooter | ★★★ | Whole run | You start with Rare Treasure, Bounty Hunter and Driller. Chests are locked (reward chests are emptied for you). |
+| Looter Shooter | ★★★ | Whole run | You start with Rare Treasure, Bounty Hunter and Driller. Chests except key chests are locked (reward chests are emptied for you). |
 | Randomizer | ★★★ | Whole run | At the start of every island your mods, perks and relics are randomized, like using a Randomizer totem. |
 | Death Wish | ★★★★★ | Whole run | Every island is a Death Wish island (the game's blessing): an elite enemy and 10 random challenge modifiers, but without the blessing's bonus Legendary chest. Shops are left alone. |
 

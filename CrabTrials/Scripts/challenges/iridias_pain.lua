@@ -3,7 +3,7 @@ local worldrules = require("core.worldrules")
 return {
     id = "iridias_pain",
     name = "Iridia's Pain",
-    description = "Outside shops every item is salvage only. Totems are locked and health rocks can't be broken.",
+    description = "Outside shops, every item except keys is salvage only. Totems are locked and health rocks can't be broken.",
     scope = "whole_run",
     stars = 3,
     activate = function(ctx)

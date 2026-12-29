@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.3 (2026-12-29)
+
+- **Keys are never blocked.** Whatever challenges are on, you can open key chests and take the keys.
+  Before, BFF Tony and Iridia's Pain made keys salvage only (which the game can't do), and Iridia's
+  Hell and Looter Shooter took them away. Those two still open the reward chests for you, but the key
+  now stays there for you to take.
+
 ## 1.4.2 (2026-12-27)
 
 - **Teflon** only counts damage to your health. Damage absorbed by armor plates no longer uses up

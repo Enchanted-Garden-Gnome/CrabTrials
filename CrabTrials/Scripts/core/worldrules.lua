@@ -5,14 +5,17 @@
     Targets (built by game/world.lua) are plain facts:
       portal  { kind = "portal", dest = <ECrabIslandType name>, pool = <ECrabLootPool name> }
       totem   { kind = "totem", totemType = <ECrabTotemType name>, cost = n, exploded = bool }
-      chest   { kind = "chest", cost = n }
-      pickup  { kind = "pickup", cost = n, currency = <ECrabCurrencyType name> }  (cost > 0: shop item)
+      chest   { kind = "chest", cost = n, lootPool = <ECrabLootPool name> }
+      pickup  { kind = "pickup", cost = n, currency = <ECrabCurrencyType name>, lootPool = ... }  (cost > 0: shop item)
     The world gives a rule what else is on the island (functions, evaluated only when asked):
       world.island, world.portals(), world.groundItems(), world.totems(), world.shopItems(),
       world.crystals()
     A rule is fn(target, world) -> lock message | nil. Challenges add rules in activate and
     remove them (by owner) in deactivate. The helpers below build the common kinds.
+    Keys and key chests are never locked, whatever the rules say (core/keys.lua).
 --]]
+local keys = require("core.keys")
+
 local worldrules = {}
 
 local Rules = {}
@@ -52,6 +55,7 @@ end
 
 -- First lock message for this target, or nil. how.auto = the mod's own auto-loot is acting.
 function Rules:check(target, world, how)
+    if keys.is(target) then return nil end
     local auto = how and how.auto
     -- The portal preferences of the priorities in effect right now (see portalPriority).
     local prefs = {}

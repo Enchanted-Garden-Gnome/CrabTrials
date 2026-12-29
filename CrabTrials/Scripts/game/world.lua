@@ -23,6 +23,7 @@ local itemrules = require("core.itemrules")
 local prompttext = require("core.prompttext")
 local autoloot = require("core.autoloot")
 local blessing = require("core.blessing")
+local keys = require("core.keys")
 local itemsModule = require("game.items")
 
 local World = {}
@@ -106,14 +107,18 @@ end
 function World:targetFacts(target)
     if self:isA(target, "CrabInteractPickup") then
         local cost = self:pickupCost(target)
-        return { kind = "pickup", cost = cost, currency = cost > 0 and self:pickupCurrency(target) or "Crystal" }
+        local pool = "None"
+        pcall(function() pool = self.gamestate.enumName("ECrabLootPool", target.PickupInfo.PickupDA.LootPool) end)
+        return { kind = "pickup", cost = cost, currency = cost > 0 and self:pickupCurrency(target) or "Crystal",
+            lootPool = pool }
     end
     if self:isA(target, "CrabPortal") then return self:portalFacts(target) end
     if self:isA(target, "CrabTotem") then return self:totemFacts(target) end
     if self:isA(target, "CrabChest") then
-        local cost = 0
+        local cost, pool = 0, "None"
         pcall(function() cost = num(target.Cost) end)
-        return { kind = "chest", cost = cost }
+        pcall(function() pool = self.gamestate.enumName("ECrabLootPool", target.LootPool) end)
+        return { kind = "chest", cost = cost, lootPool = pool }
     end
     return nil
 end
@@ -328,7 +333,8 @@ end
 -- The "emptychests" wish (Looter Shooter). Measured in the game: the portals come once every
 -- reward chest has been opened (taking the items isn't needed), and a salvage from far away does
 -- nothing. So the mod opens each reward chest itself and switches its items off, the way the game
--- leaves an item that was picked up: nobody gets anything from them.
+-- leaves an item that was picked up: nobody gets anything from them. A key chest is opened too, but
+-- its key stays for you to take (core/keys.lua).
 local function switchOff(pickup)
     pickup.bIsPickupDeactivated = true
     pcall(function() pickup:OnRep_IsPickupDeactivated() end)
@@ -340,9 +346,11 @@ function World:emptyRewardChests(player)
     for _, c in ipairs(FindAllOf("CrabChest") or {}) do
         if isRewardChest(c) then
             if c.SpawnedPickups:GetArrayNum() == 0 then self:useAsMod(player, c) end
-            for _, p in ipairs(chestPickups(c)) do
-                switchOff(p)
-                n = n + 1
+            if not keys.is(self:targetFacts(c)) then
+                for _, p in ipairs(chestPickups(c)) do
+                    switchOff(p)
+                    n = n + 1
+                end
             end
         end
     end

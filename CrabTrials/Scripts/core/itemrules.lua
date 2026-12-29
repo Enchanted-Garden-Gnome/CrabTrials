@@ -25,7 +25,11 @@
       prefers are never locked by a priority (two priorities can't deadlock a chest), and a
       preferred sibling that a plain rule locks doesn't count as on offer.
       remove(owner) lifts an owner's rule and priority together.
+
+    Keys are always allowed, whatever the rules say (core/keys.lua).
 --]]
+local keys = require("core.keys")
+
 local Rules = {}
 Rules.__index = Rules
 
@@ -130,6 +134,7 @@ local UNSALVAGEABLE = { Weapon = true, Ability = true, Melee = true }
 
 -- Returns verdict, label of the rule that decided it (nil when allowed).
 function Rules:verdict(item)
+    if keys.is(item) then return "allowed", nil end
     local best, who = self:plainVerdict(item)
     if best == "salvage" and UNSALVAGEABLE[item.category] then best = "locked" end
     if best ~= "locked" then

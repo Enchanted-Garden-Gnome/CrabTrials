@@ -41,17 +41,17 @@ local function setup()
     env.itemRules, env.worldRules, env.ps = rules, worldRules, ps
 
     -- an item on the ground (owner: yours unless said otherwise)
-    function env.item(name, category, owner)
+    function env.item(name, category, owner, lootPool)
         local da = actor("DA", { Name = { ToString = function() return name end }, PickupType = category or "Perk",
-            Rarity = "Common", PickupTag = "None", LootPool = "Damage" })
+            Rarity = "Common", PickupTag = "None", LootPool = lootPool or "Damage" })
         local p = actor("CrabInteractPickup", { name = name, NumTimesPickedUp = 0, bIsPickupDeactivated = false,
             PickupInfo = { PickupDA = da, Cost = 0, MaxPickups = 1, OwningPS = owner == nil and ps or owner or nil } })
         env.actors[#env.actors + 1] = p
         return p
     end
-    function env.chest(contents)
+    function env.chest(contents, lootPool)
         local list = {}
-        local c = actor("CrabChest", { Cost = 0, SpawnedPickups = tarray(list), list = list, contents = contents })
+        local c = actor("CrabChest", { Cost = 0, LootPool = lootPool or "Random", SpawnedPickups = tarray(list), list = list, contents = contents })
         env.actors[#env.actors + 1] = c
         return c
     end
@@ -193,6 +193,56 @@ t.test("a challenge that locks chests: auto-loot doesn't open them, but takes yo
     env.tick(3)
     t.eq(env.took, { "Mango" })
     t.eq({ #shut.list, shut.Cost, c.contents[1].NumTimesPickedUp }, { 0, 0, 0 })
+end)
+
+-- Keys: no challenge may ever keep you from them (core/keys.lua) ---------------------------
+
+local function keyChest(env)
+    local key = env.item("Key", "Consumable", nil, "KeyChest")
+    return env.chest({ key }, "KeyChest"), key
+end
+
+local function lockEverything(env)
+    env.itemRules:add("x", "X", function() return "locked", "nothing can be taken" end)
+    env.worldRules:add("x", worldrules.lockKinds("X: everything is locked", { totem = true, chest = true, pickup = true }))
+end
+
+t.test("keys: a challenge that locks everything still lets you open the key chest and take the key", function()
+    local env = setup()
+    lockEverything(env)
+    local chest, key = keyChest(env)
+    local other = env.chest({ env.item("Mango") })
+    env.player:ServerInteract(other)
+    t.eq(#other.list, 0, "other chests stay locked")
+    env.player:ServerInteract(chest)
+    t.eq(#chest.list, 1, "opened")
+    env.player:ServerInteract(key)
+    t.eq(env.took, { "Key" })
+end)
+
+t.test("keys: emptying the reward chests opens the key chest but leaves the key", function()
+    local env = setup()
+    lockEverything(env)
+    env.worldRules:want("x", "emptychests")
+    local chest, key = keyChest(env)
+    local mango = env.item("Mango")
+    env.chest({ mango })
+    env.tick(3)
+    t.eq(#chest.list, 1, "opened, so the portals come")
+    t.eq(mango.bIsPickupDeactivated, true, "other items are gone")
+    t.eq(key.bIsPickupDeactivated, false)
+    env.player:ServerInteract(key)
+    t.eq(env.took, { "Key" })
+end)
+
+t.test("keys: auto-loot takes the key also when everything is locked", function()
+    local env = setup()
+    lockEverything(env)
+    keyChest(env)
+    env.item("Mango")
+    env.player:ServerAutoLoot()
+    env.tick(5)
+    t.eq({ env.took, env.salvaged }, { { "Key" }, {} })
 end)
 
 return t.run()

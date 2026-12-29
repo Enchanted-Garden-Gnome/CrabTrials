@@ -2,7 +2,7 @@
 return {
     id = "bff_tony",
     name = "BFF Tony",
-    description = "Outside shops, every item is salvage only. Shops work normally.",
+    description = "Outside shops, every item except keys is salvage only. Shops work normally.",
     scope = "whole_run",
     stars = 3,
     activate = function(ctx)

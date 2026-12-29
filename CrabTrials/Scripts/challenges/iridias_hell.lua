@@ -3,7 +3,7 @@ local worldrules = require("core.worldrules")
 return {
     id = "iridias_hell",
     name = "Iridia's Hell",
-    description = "Nothing can be taken, salvaged or bought, chests and totems are locked (reward chests are emptied for you), and health rocks can't be broken.",
+    description = "Nothing except keys can be taken, salvaged or bought, chests and totems are locked (reward chests are emptied for you), and health rocks can't be broken.",
     scope = "whole_run",
     stars = 4,
     activate = function(ctx)

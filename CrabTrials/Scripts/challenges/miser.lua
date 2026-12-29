@@ -3,7 +3,7 @@ local worldrules = require("core.worldrules")
 return {
     id = "miser",
     name = "Miser",
-    description = "No spending: crystal-priced shop items and totems and all paid chests (key chests too) are locked, and no dropping items.",
+    description = "No spending: crystal-priced shop items and totems and all paid chests (also ones that cost keys) are locked, and no dropping items.",
     scope = "whole_run",
     stars = 2,
     activate = function(ctx)

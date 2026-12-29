@@ -18,7 +18,7 @@ local perks = gift.new {
 return {
     id = "looter_shooter",
     name = "Looter Shooter",
-    description = "You start with Rare Treasure, Bounty Hunter and Driller. Chests are locked (reward chests are emptied for you).",
+    description = "You start with Rare Treasure, Bounty Hunter and Driller. Chests except key chests are locked (reward chests are emptied for you).",
     scope = "whole_run",
     stars = 3,
     onSwitch = function(ctx, on) return perks:switch(ctx, on) end,
